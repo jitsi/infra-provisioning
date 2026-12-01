@@ -51,6 +51,11 @@
           name: RECYCLE_MODE
           description: "Flag to control whether to expand to desired count 'false' (default) or create full replacement 'true'."
           trim: true
+      - string:
+          name: SKIP_VALIDATE
+          default: 'false'
+          description: "When true, the provision-shard builds do not start validate-shards. For callers that run validate-shards on the new shards themselves and wait for it."
+          trim: true
       - infra-repo-params
  
     project-type: pipeline

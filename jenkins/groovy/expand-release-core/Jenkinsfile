@@ -32,7 +32,9 @@ def createShard(shard_environment,cloud_name,core_cloud_provider,cloud_provider,
         [$class: 'StringParameterValue', name: 'RELEASE_NUMBER', value: release_number],
         [$class: 'StringParameterValue', name: 'RELEASE_BRANCH', value: gitBranch],
         [$class: 'StringParameterValue', name: 'VIDEO_INFRA_BRANCH', value: video_infra_branch],
-        [$class: 'StringParameterValue', name: 'SKIP_SHARD_READY', value: skipShardReady] // start new shards in drain mode        
+        [$class: 'StringParameterValue', name: 'SKIP_SHARD_READY', value: skipShardReady], // start new shards in drain mode
+        // passed through as is: a caller that validates the new shards itself sets it to true
+        [$class: 'StringParameterValue', name: 'SKIP_VALIDATE', value: env.SKIP_VALIDATE ?: 'false']
     ]
 
     return createShard

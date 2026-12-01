@@ -50,6 +50,11 @@
           description: "When true, skip automatic 'ready' shard state even in environments where backendReleases are enabled.  By default, will set to 'ready' new shards in environments where backend releases are enabled"
           trim: true
       - string:
+          name: SKIP_VALIDATE
+          default: 'false'
+          description: "When true, do not start validate-shards for the new shards on success. For callers that run validate-shards themselves and wait for it."
+          trim: true
+      - string:
           name: VISITORS_FACTOR
           description: "Visitor factor flag"
           trim: true

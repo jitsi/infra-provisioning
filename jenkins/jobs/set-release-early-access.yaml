@@ -1,7 +1,7 @@
 - job:
     name: set-release-early-access
     display-name: set release early access
-    description: 'Mark a release as early access, i.e., a release that customers can use to test new features.'
+    description: 'Mark a release as early access, i.e., a release that customers can use to test new features. Optionally expand it, validate the new shards, and after approval set them ready and pin a customer to the release.'
     concurrent: true
     parameters:
       - string:
@@ -14,6 +14,27 @@
           name: ENVIRONMENT
           default: ops-dev
           description: "Environment to build in, defaults to 'ops-dev'."
+          trim: true
+      - string:
+          name: EXPAND_RELEASE
+          default: 'false'
+          description: "When true, after marking the release EARLY_ACCESS run expand-release-core on it, then validate-shards on the new shards, then wait for approval to set the new shards ready. Needs SIGNAL_VERSION and JVB_VERSION."
+          trim: true
+      - string:
+          name: SIGNAL_VERSION
+          description: "Signal image version of the release, for the expand. Only used when EXPAND_RELEASE is true."
+          trim: true
+      - string:
+          name: JVB_VERSION
+          description: "JVB image version of the release, for the expand. Only used when EXPAND_RELEASE is true."
+          trim: true
+      - string:
+          name: RELEASE_BRANCH
+          description: "Release branch for the new shards, for the expand. Only used when EXPAND_RELEASE is true."
+          trim: true
+      - string:
+          name: PIN_CUSTOMER_ID
+          description: "When set, pin this customer ID to the release with configure-release-pin once approved (after the new shards are ready, when EXPAND_RELEASE is true). Leave empty to pin nobody."
           trim: true
       - infra-repo-params
  

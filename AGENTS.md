@@ -209,6 +209,30 @@ Things that follow from that:
   set `SKIP_SHARD_READY=true`, and also `SIGNAL_VERSION`, `JVB_VERSION`, `RELEASE_NUMBER`,
   `RELEASE_BRANCH` and `CLOUD_NAME`.
 
+### Early access, expand and pin in one build
+
+`set-release-early-access` marks a release `EARLY_ACCESS`. With its optional parameters it also
+does what otherwise takes three separate runs:
+
+1. `EXPAND_RELEASE=true` (needs `SIGNAL_VERSION` and `JVB_VERSION`; `RELEASE_BRANCH` is passed on
+   as is) runs `expand-release-core` with `SKIP_SHARD_READY=true` and `SKIP_VALIDATE=true`, finds
+   the new shards by listing the release before and after, and runs `validate-shards` on them,
+   waiting for it.
+2. An input step shows the shard count, the new shards and the validate-shards result, and waits
+   for approval. A failed validation makes the build unstable but still asks, since a single
+   failing test is often a known false positive.
+3. On approval it sets the new shards ready with `reconfigure-shard-states`, then, when
+   `PIN_CUSTOMER_ID` is set, runs `configure-release-pin` with `SET_PIN` for that customer.
+
+With the defaults (`EXPAND_RELEASE=false`, no `PIN_CUSTOMER_ID`) the job only marks the release,
+as before. `PIN_CUSTOMER_ID` without the expand asks for approval and pins. Aborting at the input
+leaves the new shards in drain and pins nobody. The release stays `EARLY_ACCESS` in every case:
+the job checks the parameters before it changes anything, but a failed expand does not undo the
+mark.
+
+`SKIP_VALIDATE` exists because `provision-shard` starts `validate-shards` itself with
+`wait: false` when it succeeds, so nothing upstream can wait on that run.
+
 ## Conventions
 
 - **Query live state, not state files.** Use the `oci` CLI (`oci compute-management instance-pool
