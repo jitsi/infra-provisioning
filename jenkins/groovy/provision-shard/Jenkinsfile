@@ -462,7 +462,12 @@ pipeline {
         success{
            script {
                 def props = readProperties file: 'test-results/new_shards.properties'
-                validateShard(props.HCV_ENVIRONMENT,props.SHARDS)
+                // the caller runs validate-shards itself, and waits for it
+                if (env.SKIP_VALIDATE == 'true') {
+                    echo "SKIP_VALIDATE is true, not starting validate-shards for ${props.SHARDS}"
+                } else {
+                    validateShard(props.HCV_ENVIRONMENT,props.SHARDS)
+                }
            }
         }
         always {

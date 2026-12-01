@@ -8,6 +8,47 @@ ENVIRONMENT=${environment} scripts/versioning-manager.sh
     )
 }
 
+// the shards of the release, as a list. The list comes from consul, and a failed consul lookup
+// gives an empty or partial list, so a missing shard does not prove that it is gone
+def listShards(environment, release_number) {
+    def shards = []
+    def shardStr = sh(
+        returnStdout: true,
+        script: """
+        export ENVIRONMENT="${environment}"
+        export RELEASE_NUMBER="${release_number}"
+        scripts/list-release-shards.sh ubuntu"""
+    ).trim();
+
+    if (shardStr.length() > 0) {
+        def names = shardStr.split(' ')
+        for (def i = 0; i < names.size(); i++) {
+            shards.add(names[i])
+        }
+    }
+    return shards
+}
+
+// the shards that are not in the exclude list, as a list
+def withoutShards(shards, exclude) {
+    def kept = []
+    for (def i = 0; i < shards.size(); i++) {
+        if (!exclude.contains(shards[i])) {
+            kept.add(shards[i])
+        }
+    }
+    return kept
+}
+
+def utils
+// what the build was doing, for the failure message
+def currentStep = 'set the release EARLY_ACCESS'
+def oldShards = []
+def newShards = []
+def expandUrl = ''
+def validateResult = ''
+def validateUrl = ''
+
 pipeline {
     agent any
     options {
@@ -31,7 +72,7 @@ pipeline {
                     sh 'mkdir -p test-results'
                 }
             }
-        }  
+        }
         stage ("load flags") {
             steps {
                 script {
@@ -40,6 +81,18 @@ pipeline {
                         echo useReleaseBackends
                         recordReleases = utils.GetAnsibleVar(env.ENVIRONMENT, "release_recording_enabled")
                         echo recordReleases
+                    }
+                    expandRelease = (env.EXPAND_RELEASE == 'true')
+                    pinCustomerId = env.PIN_CUSTOMER_ID ?: ''
+                    echo "EXPAND_RELEASE: ${expandRelease}"
+                    echo "PIN_CUSTOMER_ID: ${pinCustomerId}"
+                    // check before anything is changed, so that a missing version does not
+                    // leave the release EARLY_ACCESS and not expanded
+                    if (expandRelease && (!env.SIGNAL_VERSION || !env.JVB_VERSION)) {
+                        error("EXPAND_RELEASE is true, so SIGNAL_VERSION and JVB_VERSION are needed. Nothing was changed")
+                    }
+                    if (pinCustomerId && useReleaseBackends != 'true') {
+                        error("PIN_CUSTOMER_ID is set, but ${env.ENVIRONMENT} does not support release pins. Nothing was changed")
                     }
                 }
             }
@@ -69,6 +122,7 @@ pipeline {
             }
             steps {
                 script {
+                    currentStep = 'record the release in docs-private'
                     build job: 'record-release',parameters: [
                             [$class: 'StringParameterValue', name: 'ENVIRONMENT', value: env.ENVIRONMENT],
                             [$class: 'StringParameterValue', name: 'RELEASE_ID', value: env.RELEASE_NUMBER],
@@ -77,7 +131,154 @@ pipeline {
                             [$class: 'StringParameterValue', name: 'VIDEO_INFRA_BRANCH', value: env.VIDEO_INFRA_BRANCH]
                         ]
                 }
-            }        
+            }
+        }
+        stage ("list existing shards") {
+            when {
+                expression { expandRelease }
+            }
+            steps {
+                script {
+                    currentStep = 'list the shards of the release'
+                    dir('infra-provisioning') {
+                        oldShards = listShards(env.ENVIRONMENT, env.RELEASE_NUMBER)
+                        echo "existing shards of release ${env.RELEASE_NUMBER}: ${oldShards}"
+                        // expand-release-core only builds shards where the release already has
+                        // some. An empty list is more likely a failed consul lookup, and then
+                        // every shard would look new after the expand
+                        if (oldShards.size() == 0) {
+                            error("no existing shards of release ${env.RELEASE_NUMBER} found, the shard listing may have failed. The release is EARLY_ACCESS and was not expanded")
+                        }
+                    }
+                }
+            }
+        }
+        stage ("expand release") {
+            when {
+                expression { expandRelease }
+            }
+            steps {
+                script {
+                    currentStep = 'expand the release'
+                    // the new shards start in drain, and this job validates them itself below
+                    def expandJob = build job: 'expand-release-core',wait: true,propagate: false,parameters: [
+                        [$class: 'StringParameterValue', name: 'ENVIRONMENT', value: env.ENVIRONMENT],
+                        [$class: 'StringParameterValue', name: 'SIGNAL_VERSION', value: env.SIGNAL_VERSION],
+                        [$class: 'StringParameterValue', name: 'JVB_VERSION', value: env.JVB_VERSION],
+                        [$class: 'StringParameterValue', name: 'RELEASE_NUMBER', value: env.RELEASE_NUMBER],
+                        [$class: 'StringParameterValue', name: 'RELEASE_BRANCH', value: env.RELEASE_BRANCH],
+                        [$class: 'StringParameterValue', name: 'VIDEO_INFRA_BRANCH', value: env.VIDEO_INFRA_BRANCH],
+                        [$class: 'StringParameterValue', name: 'SKIP_SHARD_READY', value: 'true'],
+                        [$class: 'StringParameterValue', name: 'SKIP_VALIDATE', value: 'true']
+                    ]
+                    expandUrl = expandJob.absoluteUrl
+                    if (expandJob.result != 'SUCCESS') {
+                        error("expand-release-core finished ${expandJob.result}: ${expandUrl}. Any new shards are in drain, and nobody was pinned")
+                    }
+                }
+            }
+        }
+        stage ("find new shards") {
+            when {
+                expression { expandRelease }
+            }
+            steps {
+                script {
+                    currentStep = 'find the new shards'
+                    dir('infra-provisioning') {
+                        def allShards = listShards(env.ENVIRONMENT, env.RELEASE_NUMBER)
+                        echo "shards of release ${env.RELEASE_NUMBER} after the expand: ${allShards}"
+                        // the old shards are still there, so a listing without them is partial
+                        // or failed, and it can miss some of the new shards too
+                        def missingShards = withoutShards(oldShards, allShards)
+                        if (missingShards.size() > 0) {
+                            error("old shards ${missingShards.join(' ')} are missing from the shard listing after the expand, the listing may have failed. The new shards are in drain: ${expandUrl}")
+                        }
+                        newShards = withoutShards(allShards, oldShards)
+                        echo "new shards: ${newShards}"
+                        if (newShards.size() == 0) {
+                            error("no new shards found after the expand: ${expandUrl}")
+                        }
+                    }
+                }
+            }
+        }
+        stage ("validate new shards") {
+            when {
+                expression { expandRelease }
+            }
+            steps {
+                script {
+                    currentStep = 'validate the new shards'
+                    // a failed validation is often a known false positive, so it does not stop
+                    // the build: the approval below shows the result and a human decides
+                    def validateJob = build job: 'validate-shards',wait: true,propagate: false,parameters: [
+                        [$class: 'StringParameterValue', name: 'ENVIRONMENT', value: env.ENVIRONMENT],
+                        [$class: 'StringParameterValue', name: 'SHARDS', value: newShards.join(' ')],
+                        [$class: 'StringParameterValue', name: 'VIDEO_INFRA_BRANCH', value: env.VIDEO_INFRA_BRANCH]
+                    ]
+                    validateResult = validateJob.result
+                    validateUrl = validateJob.absoluteUrl
+                    if (validateResult != 'SUCCESS') {
+                        unstable("validate-shards finished ${validateResult} for the new shards: ${validateUrl}")
+                    }
+                }
+            }
+        }
+        stage ("approve") {
+            when {
+                expression { expandRelease || pinCustomerId != "" }
+            }
+            steps {
+                script {
+                    currentStep = 'wait for approval'
+                    def actions = []
+                    def details = []
+                    if (expandRelease) {
+                        actions.add("set the ${newShards.size()} new shards ready")
+                        details.add("Release ${env.RELEASE_NUMBER} now has ${oldShards.size() + newShards.size()} shards, ${newShards.size()} of them new: ${newShards.join(' ')}")
+                        details.add("validate-shards ${validateResult}: ${validateUrl}")
+                    }
+                    if (pinCustomerId) {
+                        actions.add("pin customer ${pinCustomerId} to release ${env.RELEASE_NUMBER}")
+                    }
+                    def message = details.join("\n") + (details.size() > 0 ? "\n\n" : "") + "Approve to " + actions.join(", then ") + "?"
+                    // Abort leaves the new shards in drain and pins nobody
+                    input message: message, ok: 'Approve'
+                }
+            }
+        }
+        stage ("set new shards ready") {
+            when {
+                expression { expandRelease }
+            }
+            steps {
+                script {
+                    currentStep = 'set the new shards ready'
+                    build job: 'reconfigure-shard-states',wait: true,parameters: [
+                        [$class: 'StringParameterValue', name: 'ENVIRONMENT', value: env.ENVIRONMENT],
+                        [$class: 'StringParameterValue', name: 'SHARDS_READY', value: newShards.join(' ')],
+                        [$class: 'StringParameterValue', name: 'VIDEO_INFRA_BRANCH', value: env.VIDEO_INFRA_BRANCH]
+                    ]
+                }
+            }
+        }
+        stage ("pin customer to release") {
+            when {
+                expression { pinCustomerId != "" }
+            }
+            steps {
+                script {
+                    currentStep = "pin customer ${pinCustomerId}"
+                    build job: 'configure-release-pin',wait: true,parameters: [
+                        [$class: 'StringParameterValue', name: 'ENVIRONMENT', value: env.ENVIRONMENT],
+                        [$class: 'StringParameterValue', name: 'CUSTOMER_ID', value: pinCustomerId],
+                        [$class: 'StringParameterValue', name: 'PIN_ACTION', value: 'SET_PIN'],
+                        [$class: 'StringParameterValue', name: 'RELEASE_NUMBER', value: env.RELEASE_NUMBER],
+                        [$class: 'StringParameterValue', name: 'VIDEO_INFRA_BRANCH', value: env.VIDEO_INFRA_BRANCH]
+                    ]
+                }
+            }
         }
      }
      post {
@@ -85,7 +286,7 @@ pipeline {
             cleanWs()
         }
         failure {
-            slackSend color: "danger", message: "${env.JOB_NAME} - build ${env.BUILD_NUMBER} failed to set release ${env.RELEASE_NUMBER} as EARLY_ACCESS in ${env.ENVIRONMENT}"
+            slackSend color: "danger", message: "${env.JOB_NAME} - build ${env.BUILD_NUMBER} failed to ${currentStep} for release ${env.RELEASE_NUMBER} in ${env.ENVIRONMENT}"
         }
     }
 }
