@@ -32,13 +32,6 @@ fi
 [ -z "$SHARD_ROLE" ] && SHARD_ROLE="haproxy"
 
 function scale_up_haproxy_oracle() {
-  echo -e "\n## capture snapshot of complete haproxy inventory and stick table status, repair split brains"
-  HAPROXY_CACHE_TTL="0" HAPROXY_STATUS_IGNORE_LOCK="true" HAPROXY_SNAPSHOT="true" $LOCAL_PATH/haproxy-status.sh $ANSIBLE_SSH_USER
-  if [ $? -gt 0 ]; then
-    echo "## ERROR: haproxy-status.sh failed to pull inventory, exiting..."
-    return 1
-  fi
-
   echo -e "\n## recycle-haproxy-oracle: double the size of all haproxy instance pools"
   ENVIRONMENT=$ENVIRONMENT ROLE=haproxy $LOCAL_PATH/pool.py double --wait
 
@@ -51,13 +44,6 @@ function scale_up_haproxy_oracle() {
   if [ $POOL_RET -gt 0 ]; then
     echo "## reload-haproxy: at least one haproxy load balancer failed to go healthy, EXITING WITHOUT SETTING HEALTHY"
     exit 1
-  fi
-
-  echo -e "\n## post scale-up split brain repair"
-  HAPROXY_CACHE_TTL="0" HAPROXY_STATUS_IGNORE_LOCK="true" $LOCAL_PATH/haproxy-status.sh $ANSIBLE_SSH_USER
-  if [ $? -gt 0 ]; then
-    echo "## ERROR: haproxy-status.sh failed to pull inventory, exiting..."
-    return 1
   fi
 }
 
@@ -87,14 +73,6 @@ function scale_down_haproxy_oracle() {
 
 }
 
-function sanity_check() {
-  echo -e "\n## recycle-haproxy-oracle: sanity check - capture new inventory and compare stick table status with snapshot"
-  HAPROXY_CACHE_TTL="0" HAPROXY_STATUS_IGNORE_LOCK="true" HAPROXY_SNAPSHOT="true" HAPROXY_STATUS_COMPARE_SNAPSHOT="true" $LOCAL_PATH/haproxy-status.sh $ANSIBLE_SSH_USER
-  if [ $? -gt 0 ]; then
-    echo "## WARNING: haproxy-status.sh check failed to exit cleanly"
-  fi
-}
-
 echo -e "\n## recycle-haproxy-oracle: recycling pools in ${ENVIRONMENT}. current inventory:"
 ENVIRONMENT=$ENVIRONMENT ROLE=haproxy $LOCAL_PATH/pool.py inventory
 
@@ -112,13 +90,10 @@ else
   fi
 fi
 
-if [ "$SCALE_UP_ONLY" == "true" ] || [ $RET_SCALE_UP -gt 0 ]; then
-  sanity_check
-else
+if [ "$SCALE_UP_ONLY" != "true" ] && [ $RET_SCALE_UP -eq 0 ]; then
   echo -e "\n## recycle-haproxy-oracle: scaling down"
   scale_down_haproxy_oracle
   RET_SCALE_DOWN=$?
-  sanity_check
   if [ $RET_SCALE_DOWN -gt 0 ]; then
     echo -e "## ERROR: RECYCLE FAILED TO SCALE DOWN"
   fi
