@@ -446,9 +446,13 @@ groups:
       alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_down
   - alert: Telegraf_Metrics_Empty
     expr: >-
-      up{job="telegraf", node!~".*-(jvb|jibri)-.*"} == 1
-        unless on (instance)
-      system_load1
+      (
+        up{job="telegraf", node!~".*-(jvb|jibri)-.*"} == 1
+          unless on (instance)
+        system_load1
+      )
+        and on (instance)
+      present_over_time(system_load1[6h])
     for: 10m
     labels:
       service: infra
@@ -458,12 +462,14 @@ groups:
       description: >-
         The telegraf endpoint on {{ $labels.node }} ({{ $labels.instance }}) in
         ${var.dc} has answered every scrape for 10m without any host metrics
-        (at most telegraf's own runtime metrics). The host still accepts
-        connections but has stopped collecting metrics, which is what a VM
-        looks like when its boot volume has stopped responding. Every alert
-        that depends on metrics from this host is silent. JVB and jibri hosts
-        are excluded because they are briefly in this state when they start
-        and stop.
+        (at most telegraf's own runtime metrics), and it did report them
+        within the last 6 hours. The host still accepts connections but has
+        stopped collecting metrics, which is what a VM looks like when its
+        boot volume has stopped responding. Every alert that depends on
+        metrics from this host is silent. The alert clears by itself 6 hours
+        after the last host metric, even if the host is still in this state.
+        JVB and jibri hosts are excluded because they are briefly in this
+        state when they start and stop.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_metrics_empty
   - alert: Consul_Member_Failed
