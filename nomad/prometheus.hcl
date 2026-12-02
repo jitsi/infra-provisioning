@@ -446,13 +446,9 @@ groups:
       alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_down
   - alert: Telegraf_Metrics_Empty
     expr: >-
-      (
-        up{job="telegraf", node!~".*-(jvb|jibri)-.*"} == 1
-          unless on (instance)
-        system_load1
-      )
-        and on (instance)
-      present_over_time(system_load1[6h])
+      up{job="telegraf"} == 1
+        unless on (instance)
+      system_load1
     for: 10m
     labels:
       service: infra
@@ -462,14 +458,12 @@ groups:
       description: >-
         The telegraf endpoint on {{ $labels.node }} ({{ $labels.instance }}) in
         ${var.dc} has answered every scrape for 10m without any host metrics
-        (at most telegraf's own runtime metrics), and it did report them
-        within the last 6 hours. The host still accepts connections but has
-        stopped collecting metrics, which is what a VM looks like when its
-        boot volume has stopped responding. Every alert that depends on
-        metrics from this host is silent. The alert clears by itself 6 hours
-        after the last host metric, even if the host is still in this state.
-        JVB and jibri hosts are excluded because they are briefly in this
-        state when they start and stop.
+        (at most telegraf's own runtime metrics). The host still accepts
+        connections but has stopped collecting metrics, which is what a VM
+        looks like when its boot volume has stopped responding. Every alert
+        that depends on metrics from this host is silent. A host that is
+        starting, and a jibri that restarts after a recording, are in this
+        state for a few minutes at most.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_metrics_empty
   - alert: Consul_Member_Failed
@@ -1256,41 +1250,10 @@ groups:
         answer is usually frozen or cut off. Every shard of the release sees
         the same jvb, so this fires in every region at once, and the jvb may
         be in another region. No new conferences are placed on it, but it does
-        not recover by itself. JVB_Metrics_Empty names the node when the jvb
-        is in this region.
+        not recover by itself. Telegraf_Metrics_Empty names the node when the
+        jvb is in this region and its VM is still up.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=jicofo_jvb_not_operational
-  - alert: JVB_Metrics_Empty
-    expr: >-
-      (
-        up{job="telegraf", node=~".*-jvb-.*"} == 1
-          unless on (instance)
-        system_load1
-      )
-        and on ()
-      (
-        max(
-          jitsi_jicofo_bridge_selector_bridge_count
-            - jitsi_jicofo_bridge_selector_bridge_count_operational
-        ) > 0
-      )
-    for: 5m
-    labels:
-      service: jitsi
-      severity: warn
-    annotations:
-      summary: jvb {{ $labels.node }} in ${var.dc} returns no host metrics while jicofo reports a jvb failing health checks
-      description: >-
-        The telegraf endpoint on {{ $labels.node }} ({{ $labels.instance }}) in
-        ${var.dc} has answered every scrape for 5m without any host metrics,
-        and a shard in ${var.dc} reports a jvb that fails health checks. This
-        jvb is very likely the one: the VM still accepts connections but the
-        bridge and telegraf have stopped, which is what a VM looks like when
-        its boot volume has stopped responding. A jvb that is starting or
-        shutting down can also match for a few minutes while a different jvb
-        is failing.
-      dashboard_url: ${var.grafana_url}
-      alert_url: https://${var.prometheus_hostname}/alerts?search=jvb_metrics_empty
   - alert: Jicofo_JVB_Version_Mismatch
     expr: jitsi_jicofo_bridge_selector_bridge_version_count > 1
     for: 2h
