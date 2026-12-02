@@ -1704,38 +1704,6 @@ groups:
         most recently at {{ $value | printf "%.2f" }}.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=skynet_queue
-  - alert: Whisper_Sessions_High
-    expr: Skynet_Streaming_Whisper_LiveWsConnections >= 7
-    for: 2m
-    labels:
-      service: jitsi
-      severity: smoke
-    annotations:
-      summary: whisper sessions are dangeroulsy high in ${var.dc}
-      description: >-
-        Whisper will give a bad experience if it has more than 10 sessions at
-        once. When an instance is handling 8 or more sessions, it is time to
-        scale up immediately. Most recently, there were {{ $value | printf "%.2f"  }}
-        sessions on the Whisper host {{ $labels.host }}.
-      dashboard_url: ${var.grafana_url}
-      alert_url: https://${var.prometheus_hostname}/alerts?search=whisper_sessions_high
-  - alert: Whisper_Sessions_High
-    expr: Skynet_Streaming_Whisper_LiveWsConnections >= 10
-    for: 5m
-    labels:
-      service: jitsi
-      severity: severe
-      page: true
-    annotations:
-      summary: whisper is overloaded in ${var.dc}
-      description: >-
-        Whisper will give a bad experience if it has more than 10 sessions at
-        once, and has been at over 10 connections. Whisper should be scaled up
-        immediately because users are being adversely impacted. Most recently,
-        there were {{ $value | printf "%.2f"  }} sessions on the Whisper
-        host {{ $labels.host }}.
-      dashboard_url: ${var.grafana_url}
-      alert_url: https://${var.prometheus_hostname}/alerts?search=whisper_sessions_high
 %{ endif }%{ endif }
 - name: vector_alerts
   rules:
