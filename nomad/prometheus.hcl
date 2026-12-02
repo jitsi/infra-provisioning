@@ -1250,8 +1250,10 @@ groups:
         answer is usually frozen or cut off. Every shard of the release sees
         the same jvb, so this fires in every region at once, and the jvb may
         be in another region. No new conferences are placed on it, but it does
-        not recover by itself. Telegraf_Metrics_Empty names the node when the
-        jvb is in this region and its VM is still up.
+        not recover by itself. To find it, look for Telegraf_Metrics_Empty on a
+        jvb node: that alert covers every kind of host, and a jvb node it
+        reports while this alert fires is very likely the one. It only helps
+        when the jvb is in this region and its VM is still up.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=jicofo_jvb_not_operational
   - alert: Jicofo_JVB_Version_Mismatch
