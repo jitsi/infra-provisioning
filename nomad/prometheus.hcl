@@ -446,7 +446,7 @@ groups:
       alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_down
   - alert: Telegraf_Metrics_Empty
     expr: >-
-      up{job="telegraf"} == 1
+      max_over_time(up{job="telegraf"}[2m]) == 1
         unless on (instance)
       system_load1
     for: 10m
@@ -461,9 +461,7 @@ groups:
         (at most telegraf's own runtime metrics). The host still accepts
         connections but has stopped collecting metrics, which is what a VM
         looks like when its boot volume has stopped responding. Every alert
-        that depends on metrics from this host is silent. A host that is
-        starting, and a jibri that restarts after a recording, are in this
-        state for a few minutes at most.
+        that depends on metrics from this host is silent.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_metrics_empty
   - alert: Consul_Member_Failed
@@ -1234,13 +1232,14 @@ groups:
   - alert: Jicofo_JVB_Not_Operational
     expr: >-
       max by (release_number) (
-        jitsi_jicofo_bridge_selector_bridge_count
-          - jitsi_jicofo_bridge_selector_bridge_count_operational
+        jitsi_jicofo_bridge_selector_bridge_count{role="core"}
+          - jitsi_jicofo_bridge_selector_bridge_count_operational{role="core"}
       ) > 0
     for: 5m
     labels:
       service: jitsi
       severity: warn
+      scope: global
     annotations:
       summary: a jvb of release {{ $labels.release_number }} has failed jicofo health checks for 5 minutes, seen from ${var.dc}
       description: >-
@@ -1249,11 +1248,11 @@ groups:
         health checks for 5 minutes. A jvb that stays registered but does not
         answer is usually frozen or cut off. Every shard of the release sees
         the same jvb, so this fires in every region at once, and the jvb may
-        be in another region. No new conferences are placed on it, but it does
-        not recover by itself. To find it, look for Telegraf_Metrics_Empty on a
-        jvb node: that alert covers every kind of host, and a jvb node it
-        reports while this alert fires is very likely the one. It only helps
-        when the jvb is in this region and its VM is still up.
+        be in another region. No new conferences are placed on it. To find it,
+        look for Telegraf_Metrics_Empty on a jvb node: that alert covers every
+        kind of host, and a jvb node it reports while this alert fires is very
+        likely the one. It only helps when the jvb is in this region and its
+        VM is still up.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=jicofo_jvb_not_operational
   - alert: Jicofo_JVB_Version_Mismatch
