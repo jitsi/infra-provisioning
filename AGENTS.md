@@ -245,6 +245,13 @@ Things that follow from that:
 - **Deprecated, still present:** `terraform/nomad-server`, `terraform/ops-repo`,
   `terraform/jigasi-proxy` (jigasi proxy runs in Nomad now). Plumb them when a change must be
   exhaustive; don't invest in them otherwise.
+- **To delete:** `scripts/haproxy-status.sh`, `scripts/check_haproxy_status.py`,
+  `scripts/haproxy-status-lock.sh` and the `monitor-haproxy` job (`jenkins/jobs/monitor-haproxy.yaml`,
+  `jenkins/groovy/monitor-haproxy/`), with the `haproxy-status.yml` and `haproxy-status-lock.yml`
+  playbooks and their roles in `infra-configuration`. They pulled every haproxy's stick table over
+  ansible to find split brains. Baron does that continuously now, and `recycle-haproxy-oracle.sh`
+  asks baron instead. Only the `monitor-haproxy` job still calls them, and it has not run since
+  2024. Don't update them.
 - **JJB sees the whole `jobs/` directory.** `scripts/update-jenkins-job-from-yaml.sh` hands JJB
   everything and filters afterwards, so a macro defined in any file is visible to every job.
 

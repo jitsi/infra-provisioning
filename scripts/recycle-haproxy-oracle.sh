@@ -31,7 +31,61 @@ fi
 
 [ -z "$SHARD_ROLE" ] && SHARD_ROLE="haproxy"
 
+[ -z "$BARON_URL" ] && BARON_URL="https://${ENVIRONMENT}-baron.${TOP_LEVEL_DNS_ZONE_NAME}"
+[ -z "$BARON_TIMEOUT" ] && BARON_TIMEOUT=300
+BARON_HAPROXIES=0
+
+# print "<haproxies configured> <haproxies compared> <split brains> <scrape time> <scrape interval>"
+function baron_status() {
+  local health inconsistencies
+  health=$(curl -s -m 10 "$BARON_URL/health") || return 1
+  inconsistencies=$(curl -s -m 10 "$BARON_URL/inconsistencies") || return 1
+  jq -r -n --argjson h "$health" --argjson i "$inconsistencies" \
+    '"\($h.configured_haproxies|length) \($i.summary.total_haproxies) \($i.summary.split_brain_count) \($i.timestamp|floor) \($i.summary.refresh_interval)"' 2>/dev/null
+}
+
+# wait up to $3 seconds for a baron scrape that started after $2 (epoch seconds), reached every
+# haproxy, saw $1 haproxies (0 for any number) and found no split brains
+function wait_for_baron() {
+  local expected=$1 not_before=$2 deadline=$(( $(date +%s) + $3 ))
+  local status configured responding split_brains scraped interval waiting=""
+  [ "$expected" -gt 0 ] && waiting=" (waiting for $expected)"
+  while true; do
+    status=$(baron_status)
+    if [[ "$status" =~ ^[0-9]+(\ [0-9]+){4}$ ]]; then
+      read -r configured responding split_brains scraped interval <<< "$status"
+      echo "## baron: $responding of $configured haproxies responding$waiting, $split_brains split brains, scraped $(( $(date +%s) - scraped ))s ago"
+      if [ $(( scraped - interval )) -ge "$not_before" ] && [ "$responding" -eq "$configured" ] && [ "$split_brains" -eq 0 ] \
+          && { [ "$expected" -eq 0 ] || [ "$configured" -eq "$expected" ]; }; then
+        BARON_HAPROXIES=$configured
+        return 0
+      fi
+    else
+      echo "## baron: no usable answer from $BARON_URL"
+    fi
+    [ $(date +%s) -ge $deadline ] && return 1
+    sleep 10
+  done
+}
+
+# check the stick tables through baron; $1 is the number of haproxies it must see (0 for any)
+function check_baron() {
+  if [ "$SKIP_BARON_CHECK" == "true" ]; then
+    echo "## recycle-haproxy-oracle: SKIP_BARON_CHECK is set, not checking the stick tables"
+    return 0
+  fi
+  wait_for_baron "$1" "$2" "$3"
+  if [ $? -gt 0 ]; then
+    echo "## ERROR: baron at $BARON_URL does not show every haproxy responding with no split brains; set SKIP_BARON_CHECK=true to recycle without this check"
+    return 1
+  fi
+}
+
 function scale_up_haproxy_oracle() {
+  echo -e "\n## recycle-haproxy-oracle: check the stick tables before scaling up"
+  check_baron 0 $(( $(date +%s) - 60 )) 60 || return 1
+  local haproxies_before=$BARON_HAPROXIES
+
   echo -e "\n## recycle-haproxy-oracle: double the size of all haproxy instance pools"
   ENVIRONMENT=$ENVIRONMENT ROLE=haproxy $LOCAL_PATH/pool.py double --wait
 
@@ -45,6 +99,9 @@ function scale_up_haproxy_oracle() {
     echo "## reload-haproxy: at least one haproxy load balancer failed to go healthy, EXITING WITHOUT SETTING HEALTHY"
     exit 1
   fi
+
+  echo -e "\n## recycle-haproxy-oracle: wait for baron to scrape the new haproxies"
+  check_baron $(( 2 * haproxies_before )) $(date +%s) $BARON_TIMEOUT || return 1
 }
 
 function scale_down_haproxy_oracle() {
@@ -81,6 +138,10 @@ RET_SCALE_DOWN=0
 
 if [ "$SCALE_DOWN_ONLY" == "true" ]; then
   echo "## recycle-haproxy-oracle: skipping scale up"
+  echo -e "\n## recycle-haproxy-oracle: check the stick tables before scaling down"
+  check_baron 0 $(( $(date +%s) - 60 )) 60
+  RET_SCALE_UP=$?
+  BARON_HAPROXIES=0
 else
   echo "## recycle-haproxy-oracle: scaling up"
   scale_up_haproxy_oracle
@@ -92,10 +153,16 @@ fi
 
 if [ "$SCALE_UP_ONLY" != "true" ] && [ $RET_SCALE_UP -eq 0 ]; then
   echo -e "\n## recycle-haproxy-oracle: scaling down"
+  HAPROXIES_AFTER=$(( BARON_HAPROXIES / 2 ))
   scale_down_haproxy_oracle
   RET_SCALE_DOWN=$?
   if [ $RET_SCALE_DOWN -gt 0 ]; then
     echo -e "## ERROR: RECYCLE FAILED TO SCALE DOWN"
+  else
+    echo -e "\n## recycle-haproxy-oracle: wait for baron to scrape the remaining haproxies"
+    if [ "$SKIP_BARON_CHECK" != "true" ] && ! wait_for_baron $HAPROXIES_AFTER $(date +%s) $BARON_TIMEOUT; then
+      echo "## WARNING: the recycle completed, but baron at $BARON_URL does not show every haproxy responding with no split brains"
+    fi
   fi
 fi
 
