@@ -444,6 +444,27 @@ groups:
         this node.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_down
+  - alert: Telegraf_Metrics_Empty
+    expr: >-
+      scrape_samples_scraped{job="telegraf", node!~".*-(jvb|jibri)-.*"} == 0
+        and on (instance)
+      up{job="telegraf"} == 1
+    for: 10m
+    labels:
+      service: infra
+      severity: severe
+    annotations:
+      summary: telegraf on {{ $labels.node }} in ${var.dc} answers scrapes but returns no metrics
+      description: >-
+        The telegraf endpoint on {{ $labels.node }} ({{ $labels.instance }}) in
+        ${var.dc} has answered every scrape for 10m with no samples. The host
+        still accepts connections but has stopped collecting metrics, which is
+        what a VM looks like when its boot volume has stopped responding.
+        Every alert that depends on metrics from this host is silent. JVB and
+        jibri hosts are excluded because they are briefly in this state when
+        they start and stop.
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_metrics_empty
   - alert: Consul_Member_Failed
     expr: >-
       (label_replace(max by (exported_node) (consul_health_checks_critical{check_id="serfHealth"}),
@@ -1209,6 +1230,59 @@ groups:
         This means that no jvb instances are available to host meetings.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=jicofo_jvbs_missing
+  - alert: Jicofo_JVB_Not_Operational
+    expr: >-
+      max by (release_number) (
+        jitsi_jicofo_bridge_selector_bridge_count
+          - jitsi_jicofo_bridge_selector_bridge_count_operational
+      ) > 0
+    for: 5m
+    labels:
+      service: jitsi
+      severity: warn
+    annotations:
+      summary: a jvb of release {{ $labels.release_number }} has failed jicofo health checks for 5 minutes, seen from ${var.dc}
+      description: >-
+        The shards of release {{ $labels.release_number }} in ${var.dc} have
+        had {{ $value | printf "%.0f" }} jvb(s) in their brewery that fail
+        health checks for 5 minutes. A jvb that stays registered but does not
+        answer is usually frozen or cut off. Every shard of the release sees
+        the same jvb, so this fires in every region at once, and the jvb may
+        be in another region. No new conferences are placed on it, but it does
+        not recover by itself. JVB_Metrics_Empty names the node when the jvb
+        is in this region.
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=jicofo_jvb_not_operational
+  - alert: JVB_Metrics_Empty
+    expr: >-
+      (
+        scrape_samples_scraped{job="telegraf", node=~".*-jvb-.*"} == 0
+          and on (instance)
+        up{job="telegraf"} == 1
+      )
+        and on ()
+      (
+        max(
+          jitsi_jicofo_bridge_selector_bridge_count
+            - jitsi_jicofo_bridge_selector_bridge_count_operational
+        ) > 0
+      )
+    for: 5m
+    labels:
+      service: jitsi
+      severity: warn
+    annotations:
+      summary: jvb {{ $labels.node }} in ${var.dc} returns no metrics while jicofo reports a jvb failing health checks
+      description: >-
+        The telegraf endpoint on {{ $labels.node }} ({{ $labels.instance }}) in
+        ${var.dc} has answered every scrape for 5m with no samples, and a shard
+        in ${var.dc} reports a jvb that fails health checks. This jvb is very
+        likely the one: the VM still accepts connections but the bridge and
+        telegraf have stopped, which is what a VM looks like when its boot
+        volume has stopped responding. A jvb that is starting or shutting down
+        can also match for a few minutes while a different jvb is failing.
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=jvb_metrics_empty
   - alert: Jicofo_JVB_Version_Mismatch
     expr: jitsi_jicofo_bridge_selector_bridge_version_count > 1
     for: 2h
