@@ -444,6 +444,26 @@ groups:
         this node.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_down
+  - alert: Telegraf_Metrics_Empty
+    expr: >-
+      max_over_time(up{job="telegraf"}[2m]) == 1
+        unless on (instance)
+      system_load1
+    for: 10m
+    labels:
+      service: infra
+      severity: severe
+    annotations:
+      summary: telegraf on {{ $labels.node }} in ${var.dc} answers scrapes but returns no host metrics
+      description: >-
+        The telegraf endpoint on {{ $labels.node }} ({{ $labels.instance }}) in
+        ${var.dc} has answered every scrape for 10m without any host metrics
+        (at most telegraf's own runtime metrics). The host still accepts
+        connections but has stopped collecting metrics, which is what a VM
+        looks like when its boot volume has stopped responding. Every alert
+        that depends on metrics from this host is silent.
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=telegraf_metrics_empty
   - alert: Consul_Member_Failed
     expr: >-
       (label_replace(max by (exported_node) (consul_health_checks_critical{check_id="serfHealth"}),
@@ -1209,6 +1229,32 @@ groups:
         This means that no jvb instances are available to host meetings.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=jicofo_jvbs_missing
+  - alert: Jicofo_JVB_Not_Operational
+    expr: >-
+      max by (release_number) (
+        jitsi_jicofo_bridge_selector_bridge_count{role="core"}
+          - jitsi_jicofo_bridge_selector_bridge_count_operational{role="core"}
+      ) > 0
+    for: 5m
+    labels:
+      service: jitsi
+      severity: warn
+      scope: global
+    annotations:
+      summary: a jvb of release {{ $labels.release_number }} has failed jicofo health checks for 5 minutes, seen from ${var.dc}
+      description: >-
+        The shards of release {{ $labels.release_number }} in ${var.dc} have
+        had {{ $value | printf "%.0f" }} jvb(s) in their brewery that fail
+        health checks for 5 minutes. A jvb that stays registered but does not
+        answer is usually frozen or cut off. Every shard of the release sees
+        the same jvb, so this fires in every region at once, and the jvb may
+        be in another region. No new conferences are placed on it. To find it,
+        look for Telegraf_Metrics_Empty on a jvb node: that alert covers every
+        kind of host, and a jvb node it reports while this alert fires is very
+        likely the one. It only helps when the jvb is in this region and its
+        VM is still up.
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=jicofo_jvb_not_operational
   - alert: Jicofo_JVB_Version_Mismatch
     expr: jitsi_jicofo_bridge_selector_bridge_version_count > 1
     for: 2h
