@@ -228,6 +228,8 @@ if [[ $FAILED_VALUE == 0 ]]; then
     fi
 fi
 
+JAAS_FAILED_VALUE=$FAILED_VALUE
+
 echo "------------------------------------------------------------------------"
 echo "--------TESTING in US vox account via 8x8 (team-us@jitsi.org)-------------------"
 echo "------------------------------------------------------------------------"
@@ -287,6 +289,11 @@ if [[ $FAILED_VALUE == 0 ]]; then
     fi
 fi
 
+# a failure on either path pages and fails the build
+if [[ $JAAS_FAILED_VALUE == 1 ]]; then
+  FAILED_VALUE=1
+fi
+SUCCESS=$FAILED_VALUE
 
 rm $JAAS_SIGNING_KEY_FILE
 
