@@ -136,6 +136,26 @@ with the current release.
 
 see README_HAPROXY.md for information about how to set up and manage haproxies. 
 
+#### create the health check absence alarm
+
+Each shard creates its own OCI health check and health alarms. One more alarm is
+per region, and no shard or release job creates it:
+`<environment>-<region>-HealthCheckMetricsAbsentAlarm`. It reports when the
+Health Checks service stops sending data for every shard in the region, which is
+when the shard health alarms cannot fire.
+
+Create it after the first shard in the region is up and its health check
+reports, so that the alarm starts in `OK`. It needs the email topic from the
+notifications step above. Run the plan first; it should show one resource to add:
+
+```ENVIRONMENT=<environment> ORACLE_REGION=<region> ACTION=plan terraform/healthcheck-absence-alarm/create-healthcheck-absence-alarm.sh```
+
+```ENVIRONMENT=<environment> ORACLE_REGION=<region> terraform/healthcheck-absence-alarm/create-healthcheck-absence-alarm.sh```
+
+A region with no shards does not need the alarm. Before you delete the last
+shard in a region, disable the alarm (`ALARM_IS_ENABLED=false`) or destroy it
+(`ACTION=destroy`), or it fires.
+
 #### set up geo steering
 `terraform/dns-steering-policy/dns-steering-policy.sh ubuntu`
 
