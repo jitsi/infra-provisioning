@@ -687,8 +687,8 @@ groups:
   - alert: Opus_Transcriber_Proxy_Monitor_Unhealthy
     # The opus-transcriber-proxy-monitor service (opus-transcriber-proxy in monitor mode) exposes
     # opus_transcriber_proxy_monitor_healthy as a persistent gauge (1 healthy, 0 unhealthy); it is
-    # 0 once the replay against /transcribe has failed on two consecutive attempts (an attempt plus
-    # one retry, done in the service) and stays 0 until a check succeeds. min() collapses the single
+    # 0 once every attempt of a check against /transcribe has failed (three by default, done in
+    # the service) and stays 0 until a check succeeds. min() collapses the single
     # service instance to one alert. Absent where the monitor is not deployed (no data -> never
     # fires); pages only where alertmanager paging is enabled.
     expr: min(opus_transcriber_proxy_monitor_healthy) < 1
@@ -700,10 +700,13 @@ groups:
     annotations:
       summary: the opus-transcriber-proxy transcription monitor is unhealthy in ${var.dc}
       description: >-
-        The opus-transcriber-proxy /transcribe monitor in ${var.dc} failed on two consecutive
-        attempts, so live transcription is likely broken. The opus-transcriber-proxy-monitor Nomad
-        service replays a sample audio dump against the /transcribe endpoint on an interval
-        (retrying once on failure); check its allocation logs for the replay output.
+        The opus-transcriber-proxy /transcribe monitor in ${var.dc} failed every attempt of a
+        check, so live transcription is likely broken for some or all sessions. The
+        opus-transcriber-proxy-monitor Nomad service replays a sample audio dump against the
+        /transcribe endpoint on an interval, with up to three attempts per check on one session,
+        so all of them reach the same Cloudflare container and location. Check its allocation
+        logs for the failure reason and session id, then the proxy's container logs for that
+        session to see the provider error and the container location.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=opus_transcriber_proxy_monitor_unhealthy
   - alert: Opus_Transcriber_Proxy_Monitor_Down
