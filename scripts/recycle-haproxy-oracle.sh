@@ -35,13 +35,17 @@ fi
 [ -z "$BARON_TIMEOUT" ] && BARON_TIMEOUT=300
 BARON_HAPROXIES=0
 
-# print "<haproxies configured> <haproxies compared> <split brains> <scrape time> <scrape interval>"
+# print "<haproxies configured> <haproxies compared> <split brains> <scrape time> <scrape interval>
+# <shard/haproxy mismatches> <stick table entries missing> <conferences on multiple shards>
+# <conferences on prosody but not on haproxies>"
 function baron_status() {
   local health inconsistencies
   health=$(curl -s -m 10 "$BARON_URL/health") || return 1
   inconsistencies=$(curl -s -m 10 "$BARON_URL/inconsistencies") || return 1
-  jq -r -n --argjson h "$health" --argjson i "$inconsistencies" \
-    '"\($h.configured_haproxies|length) \($i.summary.total_haproxies) \($i.summary.split_brain_count) \($i.timestamp|floor) \($i.summary.refresh_interval)"' 2>/dev/null
+  printf '%s\n%s\n' "$health" "$inconsistencies" | jq -r -s '
+    .[0] as $h | .[1] as $i
+    | def shard_issues(t): [$i.shard_inconsistencies[]? | select(.type == t)] | length;
+    "\($h.configured_haproxies|length) \($i.summary.total_haproxies) \($i.summary.split_brain_count) \($i.timestamp|floor) \($i.summary.refresh_interval) \(shard_issues("shard_mismatch")) \($i.summary.missing_entry_count) \(shard_issues("duplicate_in_shards")) \(shard_issues("missing_from_stick_table"))"' 2>/dev/null
 }
 
 # wait up to $3 seconds for a baron scrape that started after $2 (epoch seconds), reached every
@@ -49,12 +53,14 @@ function baron_status() {
 function wait_for_baron() {
   local expected=$1 not_before=$2 deadline=$(( $(date +%s) + $3 ))
   local status configured responding split_brains scraped interval waiting=""
+  local shard_mismatches missing_entries multiple_shards prosody_only
   [ "$expected" -gt 0 ] && waiting=" (waiting for $expected)"
   while true; do
     status=$(baron_status)
-    if [[ "$status" =~ ^[0-9]+(\ [0-9]+){4}$ ]]; then
-      read -r configured responding split_brains scraped interval <<< "$status"
-      echo "## baron: $responding of $configured haproxies responding$waiting, $split_brains split brains, scraped $(( $(date +%s) - scraped ))s ago"
+    if [[ "$status" =~ ^[0-9]+(\ [0-9]+){8}$ ]]; then
+      read -r configured responding split_brains scraped interval shard_mismatches missing_entries multiple_shards prosody_only <<< "$status"
+      echo "## baron: $responding of $configured haproxies responding$waiting, scraped $(( $(date +%s) - scraped ))s ago"
+      echo "## baron: $split_brains split brains, $shard_mismatches shard/haproxy mismatches, $missing_entries stick table entries missing, $multiple_shards conferences on multiple shards, $prosody_only conferences on prosody but not on haproxies"
       if [ $(( scraped - interval )) -ge "$not_before" ] && [ "$responding" -eq "$configured" ] && [ "$split_brains" -eq 0 ] \
           && { [ "$expected" -eq 0 ] || [ "$configured" -eq "$expected" ]; }; then
         BARON_HAPROXIES=$configured
