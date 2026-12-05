@@ -26,6 +26,10 @@
           name: SKIP_BARON_CHECK
           description: "Set to true to skip the baron stick table checks, for an environment without baron or when baron is down"
           trim: true
+      - string:
+          name: BARON_MAX_MISSING_ENTRIES
+          description: "Most stick table entries baron may report missing for the checks to pass. Leave empty for the script default (5)."
+          trim: true
       - infra-repo-params
       - governance-params
 

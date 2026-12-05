@@ -32,7 +32,9 @@ fi
 [ -z "$SHARD_ROLE" ] && SHARD_ROLE="haproxy"
 
 [ -z "$BARON_URL" ] && BARON_URL="https://${ENVIRONMENT}-baron.${TOP_LEVEL_DNS_ZONE_NAME}"
-[ -z "$BARON_TIMEOUT" ] && BARON_TIMEOUT=300
+[ -z "$BARON_TIMEOUT" ] && BARON_TIMEOUT=900
+# a new haproxy starts with an empty stick table and fills it from its peers over several minutes
+[ -z "$BARON_MAX_MISSING_ENTRIES" ] && BARON_MAX_MISSING_ENTRIES=5
 BARON_HAPROXIES=0
 
 # print "<haproxies configured> <haproxies compared> <split brains> <scrape time> <scrape interval>
@@ -49,7 +51,8 @@ function baron_status() {
 }
 
 # wait up to $3 seconds for a baron scrape that started after $2 (epoch seconds), reached every
-# haproxy, saw $1 haproxies (0 for any number) and found no split brains
+# haproxy, saw $1 haproxies (0 for any number) and found no split brains and at most
+# $BARON_MAX_MISSING_ENTRIES stick table entries missing
 function wait_for_baron() {
   local expected=$1 not_before=$2 deadline=$(( $(date +%s) + $3 ))
   local status configured responding split_brains scraped interval waiting=""
@@ -60,8 +63,9 @@ function wait_for_baron() {
     if [[ "$status" =~ ^[0-9]+(\ [0-9]+){8}$ ]]; then
       read -r configured responding split_brains scraped interval shard_mismatches missing_entries multiple_shards prosody_only <<< "$status"
       echo "## baron: $responding of $configured haproxies responding$waiting, scraped $(( $(date +%s) - scraped ))s ago"
-      echo "## baron: $split_brains split brains, $shard_mismatches shard/haproxy mismatches, $missing_entries stick table entries missing, $multiple_shards conferences on multiple shards, $prosody_only conferences on prosody but not on haproxies"
+      echo "## baron: $split_brains split brains, $shard_mismatches shard/haproxy mismatches, $missing_entries stick table entries missing (at most $BARON_MAX_MISSING_ENTRIES allowed), $multiple_shards conferences on multiple shards, $prosody_only conferences on prosody but not on haproxies"
       if [ $(( scraped - interval )) -ge "$not_before" ] && [ "$responding" -eq "$configured" ] && [ "$split_brains" -eq 0 ] \
+          && [ "$missing_entries" -le "$BARON_MAX_MISSING_ENTRIES" ] \
           && { [ "$expected" -eq 0 ] || [ "$configured" -eq "$expected" ]; }; then
         BARON_HAPROXIES=$configured
         return 0
@@ -82,7 +86,7 @@ function check_baron() {
   fi
   wait_for_baron "$1" "$2" "$3"
   if [ $? -gt 0 ]; then
-    echo "## ERROR: baron at $BARON_URL does not show every haproxy responding with no split brains; set SKIP_BARON_CHECK=true to recycle without this check"
+    echo "## ERROR: baron at $BARON_URL does not show every haproxy responding with no split brains and at most $BARON_MAX_MISSING_ENTRIES stick table entries missing; set SKIP_BARON_CHECK=true to recycle without this check"
     return 1
   fi
 }
@@ -106,7 +110,7 @@ function scale_up_haproxy_oracle() {
     exit 1
   fi
 
-  echo -e "\n## recycle-haproxy-oracle: wait for baron to scrape the new haproxies"
+  echo -e "\n## recycle-haproxy-oracle: wait for baron to scrape the new haproxies and for their stick tables to fill"
   check_baron $(( 2 * haproxies_before )) $(date +%s) $BARON_TIMEOUT || return 1
 }
 
@@ -167,7 +171,7 @@ if [ "$SCALE_UP_ONLY" != "true" ] && [ $RET_SCALE_UP -eq 0 ]; then
   else
     echo -e "\n## recycle-haproxy-oracle: wait for baron to scrape the remaining haproxies"
     if [ "$SKIP_BARON_CHECK" != "true" ] && ! wait_for_baron $HAPROXIES_AFTER $(date +%s) $BARON_TIMEOUT; then
-      echo "## WARNING: the recycle completed, but baron at $BARON_URL does not show every haproxy responding with no split brains"
+      echo "## WARNING: the recycle completed, but baron at $BARON_URL does not show every haproxy responding with no split brains and at most $BARON_MAX_MISSING_ENTRIES stick table entries missing"
     fi
   fi
 fi
