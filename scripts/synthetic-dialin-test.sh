@@ -34,7 +34,16 @@ DATA_PATH="./keypair.json"
 set +x
 vault kv get -format=json -mount=secret $VAULT_KEY | jq -r '.data.data' > $DATA_PATH
 
-JAAS_JWT_KID="$(jq -r '.key_id' $DATA_PATH)"
+JAAS_JWT_KID="$(jq -r '.key_id // empty' $DATA_PATH 2>/dev/null)"
+
+# Without the keypair the tests cannot authenticate and fail for reasons unrelated to dial-in.
+# Exit before the failure metric is emitted, so a vault problem fails the build without paging.
+if [ -z "$JAAS_JWT_KID" ]; then
+  echo "Failed to fetch the keypair from vault ($VAULT_KEY), see the vault output above. Retry will fix this once vault is healthy. Exiting..."
+  rm -f $DATA_PATH
+  exit 1
+fi
+
 JAAS_SIGNING_KEY_FILE=$(realpath "./jaas.key")
 
 echo "Using JAAS_SIGNING_KEY_FILE: $JAAS_SIGNING_KEY_FILE"
