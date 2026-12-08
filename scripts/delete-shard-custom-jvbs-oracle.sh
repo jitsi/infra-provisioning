@@ -200,21 +200,41 @@ fi
 ##################################
 if [[ "$CLOUD_PROVIDER" == "oracle" ]]; then
   $LOCAL_PATH/../terraform/create-jvb-instance-configuration/delete-jvb-instance-configuration.sh
+fi
 
-  # Terraform only knows the pool's first instance configuration. Every rotation
-  # (create-or-rotate-custom-jvb-oracle.sh) creates another one named
-  # "$SHARD-JVBInstanceConfig-<timestamp>" and never deletes the one it replaces,
-  # so delete every configuration still tagged with this pool. The shard tag is
-  # the full pool name, so the configurations of other pools are not matched.
-  # A failed delete is logged and does not fail the teardown.
-  INSTANCE_CONFIGURATIONS=$(oci compute-management instance-configuration list --region "$ORACLE_REGION" -c "$COMPARTMENT_OCID" --all \
-    --query 'data[?"defined-tags".'\"$TAG_NAMESPACE\"'."shard" == `'"$SHARD"'`]' 2>/dev/null | jq -r '.[].id' 2>/dev/null)
-
-  for INSTANCE_CONFIGURATION_ID in $INSTANCE_CONFIGURATIONS; do
-    echo "Deleting instance configuration $INSTANCE_CONFIGURATION_ID"
-    oci compute-management instance-configuration delete --instance-configuration-id "$INSTANCE_CONFIGURATION_ID" --region "$ORACLE_REGION" --force \
-      || echo "Failed to delete instance configuration $INSTANCE_CONFIGURATION_ID"
-  done
+# Terraform only knows the pool's first instance configuration. Every rotation
+# (create-or-rotate-custom-jvb-oracle.sh) creates another one named
+# "$SHARD-JVBInstanceConfig-<timestamp>" and never deletes the one it replaces,
+# so delete every configuration still tagged with this pool. The shard tag is
+# the full pool name, so the configurations of other pools are not matched.
+#
+# This also runs when the autoscaler group was not found, so re-running the job
+# for a pool whose group is already gone still deletes its configurations.
+#
+# A failed list or delete does not stop the rest of the teardown, but the script
+# exits non-zero at the end so the job does not report success with
+# configurations left behind.
+INSTANCE_CONFIG_CLEANUP_FAILED=false
+if [[ "$CLOUD_PROVIDER" == "oracle" ]] || [[ "$GROUP_NOT_FOUND" == "true" ]]; then
+  if [ -z "$COMPARTMENT_OCID" ] || [ -z "$TAG_NAMESPACE" ]; then
+    echo "Cannot list instance configurations of $SHARD: COMPARTMENT_OCID or TAG_NAMESPACE is not set"
+    INSTANCE_CONFIG_CLEANUP_FAILED=true
+  elif ! INSTANCE_CONFIGURATIONS_JSON=$(oci compute-management instance-configuration list --region "$ORACLE_REGION" -c "$COMPARTMENT_OCID" --all \
+      --query 'data[?"defined-tags".'\"$TAG_NAMESPACE\"'."shard" == `'"$SHARD"'`]'); then
+    echo "Failed to list instance configurations of $SHARD in $ORACLE_REGION; they were not deleted"
+    INSTANCE_CONFIG_CLEANUP_FAILED=true
+  else
+    # oci prints nothing on stdout when the query matches no configuration
+    INSTANCE_CONFIGURATIONS=$(echo "${INSTANCE_CONFIGURATIONS_JSON:-[]}" | jq -r '.[].id')
+    [ -z "$INSTANCE_CONFIGURATIONS" ] && echo "No instance configurations of $SHARD left in $ORACLE_REGION"
+    for INSTANCE_CONFIGURATION_ID in $INSTANCE_CONFIGURATIONS; do
+      echo "Deleting instance configuration $INSTANCE_CONFIGURATION_ID"
+      if ! oci compute-management instance-configuration delete --instance-configuration-id "$INSTANCE_CONFIGURATION_ID" --region "$ORACLE_REGION" --force; then
+        echo "Failed to delete instance configuration $INSTANCE_CONFIGURATION_ID"
+        INSTANCE_CONFIG_CLEANUP_FAILED=true
+      fi
+    done
+  fi
 fi
 
 # Purge the nomad-orchestrated JVB parameterized parent job and any leftover
@@ -250,3 +270,7 @@ if [[ "$CLOUD_PROVIDER" == "nomad" ]]; then
   fi
 fi
 
+if [ "$INSTANCE_CONFIG_CLEANUP_FAILED" == "true" ]; then
+  echo "Some instance configurations of $SHARD were not deleted, see the errors above"
+  exit 224
+fi
