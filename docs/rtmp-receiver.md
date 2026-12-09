@@ -18,27 +18,39 @@ and drops it.
   read or play back, nothing is recorded, and RTSP, HLS, WebRTC, SRT, MoQ, playback, API, metrics
   and pprof are off. Only RTMPS is served. Plain RTMP is off because the password is part of the
   URL.
-- **Secrets.** The plain passwords are in the ansible-vault file `ansible/secrets/rtmp-receiver.yml`
-  of the customizations repo. The deploy script hands Nomad only their `sha256:` hashes. It refuses
-  passwords shorter than 32 characters, since the hash is unsalted.
+- **Secrets.** Each environment's password is in one place: the `live_streaming_url` field of its
+  `secret/<environment>/asap/validation-tests` entry in vault, next to the JaaS test keypair. The
+  deploy script reads the URLs and hands Nomad only the `sha256:` hashes of their passwords. It
+  refuses a password shorter than 32 letters and digits, since the hash is unsalted.
 
-The stream URL for a Jibri:
+The URL in vault has exactly this form:
 
 ```
 rtmps://rtmp-receiver.jitsi.net:1935/<environment>/<name>?user=<environment>&pass=<password>
 ```
 
+`scripts/validate-shard.sh` passes it to the test as `YTUBE_TEST_STREAM_KEY`, the variable the spec
+already uses: Jibri treats a key that starts with `rtmps://` as a full URL. It replaces `<name>`
+with the shard, so shards validated at the same time publish to different paths; otherwise
+mediamtx would let each new publisher take the stream over from the previous one. The site must not
+set `TEST_YTUBE_TEST_BROADCAST_ID`, or the spec checks for a YouTube viewing URL that a receiver
+cannot give. Without `live_streaming_url` in vault, the test streams to the site's YouTube key as
+before.
+
 ## Setting it up
 
 Every step runs with `ENVIRONMENT=ops-prod ORACLE_REGION=us-phoenix-1`.
 
-1. Create the passwords file in the customizations repo, encrypted with the usual vault password:
+1. Add the URL to each source environment's validation-tests entry. `patch` keeps the other fields
+   of the entry:
 
-   ```yaml
-   rtmp_receiver_publish_passwords:
-     stage-8x8: "<openssl rand -hex 24>"
-     prod-8x8: "<openssl rand -hex 24>"
+   ```bash
+   vault kv patch -mount=secret stage-8x8/asap/validation-tests \
+     live_streaming_url="rtmps://rtmp-receiver.jitsi.net:1935/stage-8x8/validate-shards?user=stage-8x8&pass=$(openssl rand -hex 24)"
    ```
+
+   The same for `prod-8x8`. Then remove `TEST_YTUBE_TEST_BROADCAST_ID` from those sites'
+   `stack-env.sh`.
 
 2. Create the reserved public IP, the NSG and the A record
    `ops-prod-us-phoenix-1-rtmp-receiver.oracle.infra.jitsi.net`. The wrapper only plans unless you
@@ -61,7 +73,8 @@ Every step runs with `ENVIRONMENT=ops-prod ORACLE_REGION=us-phoenix-1`.
    terraform/nomad-instance-pool/create-nomad-rtmp-receiver-pool-stack.sh
    ```
 
-5. Deploy the job (`provision-nomad-rtmp-receiver` in Jenkins runs the same script):
+5. Deploy the job (`provision-nomad-rtmp-receiver` in Jenkins runs the same script). Run it again
+   after changing a password in step 1:
 
    ```bash
    scripts/deploy-nomad-rtmp-receiver.sh
@@ -70,7 +83,7 @@ Every step runs with `ENVIRONMENT=ops-prod ORACLE_REGION=us-phoenix-1`.
 When a source environment gets a new region, run steps 2 and 5 again. Both look the addresses up
 live.
 
-To add a source environment once its validate-shards streams here, add its password to the file
-from step 1, then run steps 2 and 5 with `RTMP_RECEIVER_SOURCE_ENVIRONMENTS` listing every source
+To add a source environment once its validate-shards streams here, add its URL as in step 1, then
+run steps 2 and 5 with `RTMP_RECEIVER_SOURCE_ENVIRONMENTS` listing every source
 environment, for example `"stage-8x8 prod-8x8 meet-jit-si"`. Keep the list the same in both steps:
 the NSG and the mediamtx users are built from it separately.

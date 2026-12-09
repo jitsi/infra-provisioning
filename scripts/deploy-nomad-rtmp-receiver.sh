@@ -9,9 +9,12 @@
 #
 # Each environment in RTMP_RECEIVER_SOURCE_ENVIRONMENTS gets one publish user, named after the
 # environment, limited to the "<environment>/" path prefix and to the environment's Jibri NAT
-# gateway addresses (scripts/rtmp-receiver-source-ips.sh). The plain passwords stay in the
-# ansible-vault file ENCRYPTED_RTMP_RECEIVER_CREDENTIALS_FILE under
-# rtmp_receiver_publish_passwords.<environment>; only their sha256 hashes reach Nomad.
+# gateway addresses (scripts/rtmp-receiver-source-ips.sh). Its password lives in one place: the
+# live_streaming_url field of the environment's validation-tests entry in vault
+# (secret/<environment>/asap/validation-tests), which scripts/validate-shard.sh hands to the
+# live-streaming test. The URL must have the form
+#   rtmps://<host>:<port>/<environment>/<name>?user=<environment>&pass=<password>
+# Only the sha256 hash of the password reaches Nomad.
 
 if [ -z "$ENVIRONMENT" ]; then
     echo "No ENVIRONMENT set, exiting"
@@ -38,11 +41,10 @@ if [ -z "$NOMAD_ADDR" ]; then
 fi
 
 [ -z "$RTMP_RECEIVER_SOURCE_ENVIRONMENTS" ] && RTMP_RECEIVER_SOURCE_ENVIRONMENTS="stage-8x8 prod-8x8"
-[ -z "$VAULT_PASSWORD_FILE" ] && VAULT_PASSWORD_FILE="$LOCAL_PATH/../.vault-password.txt"
-[ -z "$ENCRYPTED_RTMP_RECEIVER_CREDENTIALS_FILE" ] && ENCRYPTED_RTMP_RECEIVER_CREDENTIALS_FILE="$LOCAL_PATH/../ansible/secrets/rtmp-receiver.yml"
 
 # A password shorter than this is refused: the hash is unsalted, so only a long random password
-# keeps it from being guessed by anyone who can read the job.
+# keeps it from being guessed by anyone who can read the job. Letters and digits only, so the URL
+# needs no escaping.
 MIN_PASSWORD_LENGTH=32
 
 SOURCE_IPS="$($LOCAL_PATH/rtmp-receiver-source-ips.sh $RTMP_RECEIVER_SOURCE_ENVIRONMENTS)"
@@ -57,26 +59,28 @@ VAR_FILE_DIR="$(mktemp -d)"
 trap 'rm -rf "$VAR_FILE_DIR"' EXIT
 VAR_FILE="$VAR_FILE_DIR/rtmp-receiver.vars.json"
 
-# no output for the ansible vault contents, and fail if ansible-vault fails
+# no output for the vault contents, and fail if a vault read fails
 set +x
+. $LOCAL_PATH/vault-login.sh
 set -e
 set -o pipefail
 
-CREDENTIALS="$(ansible-vault view "$ENCRYPTED_RTMP_RECEIVER_CREDENTIALS_FILE" --vault-password "$VAULT_PASSWORD_FILE")"
-
 PUBLISHERS="{}"
 for SOURCE_ENVIRONMENT in $RTMP_RECEIVER_SOURCE_ENVIRONMENTS; do
-    PASSWORD="$(echo "$CREDENTIALS" | yq eval ".rtmp_receiver_publish_passwords[\"$SOURCE_ENVIRONMENT\"] // \"\"" -)"
-    if [ ${#PASSWORD} -lt $MIN_PASSWORD_LENGTH ]; then
-        echo "No rtmp_receiver_publish_passwords.$SOURCE_ENVIRONMENT of at least $MIN_PASSWORD_LENGTH characters in $ENCRYPTED_RTMP_RECEIVER_CREDENTIALS_FILE, exiting"
+    VAULT_KEY="$SOURCE_ENVIRONMENT/asap/validation-tests"
+    URL="$(vault kv get -format=json -mount=secret "$VAULT_KEY" | jq -r '.data.data.live_streaming_url // empty')"
+    URL_PATTERN="^rtmps://[^/?]+/${SOURCE_ENVIRONMENT}/[A-Za-z0-9_.-]+\\?user=${SOURCE_ENVIRONMENT}&pass=([A-Za-z0-9]{${MIN_PASSWORD_LENGTH},})\$"
+    if [[ ! "$URL" =~ $URL_PATTERN ]]; then
+        echo "live_streaming_url in secret/$VAULT_KEY is missing or not rtmps://<host>:<port>/$SOURCE_ENVIRONMENT/<name>?user=$SOURCE_ENVIRONMENT&pass=<at least $MIN_PASSWORD_LENGTH letters and digits>, exiting"
         exit 4
     fi
+    PASSWORD="${BASH_REMATCH[1]}"
     # mediamtx's sha256: format is the base64 of the raw digest
     PASS_HASH="sha256:$(printf '%s' "$PASSWORD" | openssl dgst -sha256 -binary | base64)"
     IPS="$(echo "$SOURCE_IPS" | awk -v env="$SOURCE_ENVIRONMENT" '$1 == env {print $3 "/32"}' | sort -u | jq -R . | jq -s -c .)"
     PUBLISHERS="$(echo "$PUBLISHERS" | jq -c --arg env "$SOURCE_ENVIRONMENT" --arg hash "$PASS_HASH" --argjson ips "$IPS" '.[$env] = {pass_hash: $hash, ips: $ips}')"
 done
-unset PASSWORD CREDENTIALS
+unset PASSWORD URL
 
 jq -n --argjson publishers "$PUBLISHERS" '{publishers: $publishers}' > "$VAR_FILE"
 set +e
