@@ -57,6 +57,7 @@
       - loki
       - ocular
       - prometheus
+      - rtmp-receiver
       - telegraf
       - tempo
       - vector

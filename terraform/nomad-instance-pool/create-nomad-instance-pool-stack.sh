@@ -77,6 +77,12 @@ RESOURCE_NAME_ROOT="${NAME_ROOT}"
 if [[ "$POOL_PUBLIC" == "true" ]]; then
   [ -z "$POOL_SUBNET_OCID" ] && POOL_SUBNET_OCID="$PUBLIC_SUBNET_OCID"
   EPHEMERAL_INGRESS_CIDR="0.0.0.0/0"
+elif [[ "$POOL_USE_EIP" == "true" ]]; then
+  # The reserved public IP attaches to the primary VNIC, so it has to be on the public subnet. The
+  # pool NSG keeps Nomad's dynamic ports private: open a service port to the internet with an
+  # extra NSG (EXTRA_SECURITY_GROUP_IDS) that names its sources, not with POOL_PUBLIC.
+  [ -z "$POOL_SUBNET_OCID" ] && POOL_SUBNET_OCID="$PUBLIC_SUBNET_OCID"
+  EPHEMERAL_INGRESS_CIDR="10.0.0.0/8"
 else
   [ -z "$POOL_SUBNET_OCID" ] && POOL_SUBNET_OCID="$NAT_SUBNET_OCID"
   EPHEMERAL_INGRESS_CIDR="10.0.0.0/8"
