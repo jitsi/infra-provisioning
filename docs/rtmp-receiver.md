@@ -52,7 +52,7 @@ All deployment-specific values come from the customizations repo.
 | `NOMAD_PRIVATE_RTMP_INGRESS_CIDRS` | hosting site `stack-env.sh` | JSON list of the source CIDRs, for example the VCN CIDRs of the source environments. |
 | `RTMP_RECEIVER_SOURCE_ENVIRONMENTS` | hosting site `stack-env.sh` | The publishing environments, space-separated. |
 | `RTMP_RECEIVER_CERTIFICATE_NAME` | hosting site `stack-env.sh` | The certificate under `secret/ssl/` in vault. It must match the receiver hostname. |
-| `iptables_nomad_extra_tcp_ports` | hosting site `vars.yml` | Must include the listener port, so the pool nodes accept it (infra-configuration). |
+| `iptables_nomad_extra_tcp_ports_by_pool_type` | hosting site `vars.yml` | Maps a pool type to its ports. The `general` key must include the listener port, so the pool nodes accept it (infra-configuration). |
 | `live_streaming_url` | vault, per source environment | The URL above. |
 
 ## Setting it up
@@ -60,7 +60,8 @@ All deployment-specific values come from the customizations repo.
 Run every command with the hosting `ENVIRONMENT` and `ORACLE_REGION`. The commands that read vault
 need `scripts/vault-login.sh` from the customizations repo, or a vault login of your own.
 
-1. Open the port on the pool nodes. Set `iptables_nomad_extra_tcp_ports` in the site's `vars.yml`.
+1. Open the port on the pool nodes. Set `iptables_nomad_extra_tcp_ports_by_pool_type` in the site's
+   `vars.yml`, for example `{ general: ["1935"] }`.
    New nodes get the rule at boot. On the existing nodes, rotate the pool or add the rule by hand.
 
 2. Add the listener to the private load balancer. Set the `NOMAD_PRIVATE_RTMP_*` settings, then
