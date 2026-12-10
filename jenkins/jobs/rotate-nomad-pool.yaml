@@ -31,6 +31,14 @@
           name: MEMORY_IN_GBS
           description: "Memory to use"
           trim: true
+      - string:
+          name: SKIP_CAPACITY_CHECK
+          description: "Set to true to double the pools without first checking that OCI has the host capacity for the new instances"
+          trim: true
+      - string:
+          name: CAPACITY_HEADROOM
+          description: "Spare instances of host capacity each pool needs on top of what doubling adds. Leave empty for the default (2)."
+          trim: true
       - infra-repo-params
       - governance-params
 

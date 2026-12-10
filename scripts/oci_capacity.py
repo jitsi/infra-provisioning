@@ -87,6 +87,34 @@ def shape_config(ocpus, memory_in_gbs):
         return None
     return oci.core.models.CapacityReportInstanceShapeConfig(ocpus=ocpus, memory_in_gbs=memory_in_gbs)
 
+def capacity_report(compute_client, compartment_id: str, availability_domain: str, fault_domains,
+                    shape: str, ocpus=None, memory_in_gbs=None, retry_strategy=None):
+    '''
+    one compute capacity report: how many more instances of a shape OCI can
+    place in each of the given fault domains of one availability domain
+
+    returns a dict of fault domain name -> {'status': str, 'available_count': int}
+    status is one of AVAILABLE, OUT_OF_HOST_CAPACITY, HARDWARE_NOT_SUPPORTED
+
+    takes its clients as arguments so other scripts can use it without the
+    click context; the API accepts at most 10 shape entries per report, and
+    this sends one per fault domain
+    '''
+    config = shape_config(ocpus, memory_in_gbs)
+    details = oci.core.models.CreateComputeCapacityReportDetails(
+        availability_domain=availability_domain,
+        compartment_id=compartment_id,
+        shape_availabilities=[
+            oci.core.models.CreateCapacityReportShapeAvailabilityDetails(
+                instance_shape=shape, instance_shape_config=config, fault_domain=fd)
+            for fd in fault_domains])
+    kwargs = {'retry_strategy': retry_strategy} if retry_strategy else {}
+    report = compute_client.create_compute_capacity_report(
+        create_compute_capacity_report_details=details, **kwargs).data
+    return {sa.fault_domain: {'status': sa.availability_status,
+                              'available_count': sa.available_count}
+            for sa in report.shape_availabilities}
+
 def capacity_by_fault_domain(ctx: click.Context, region: str, availability_domain: str,
                              shape: str, ocpus, memory_in_gbs):
     '''
@@ -95,21 +123,10 @@ def capacity_by_fault_domain(ctx: click.Context, region: str, availability_domai
     returns a dict of fault domain name -> {'status': str, 'available_count': int}
     status is one of AVAILABLE, OUT_OF_HOST_CAPACITY, HARDWARE_NOT_SUPPORTED
     '''
-    fds = fault_domains_for_ad(ctx, region, availability_domain)
-    config = shape_config(ocpus, memory_in_gbs)
-    details = oci.core.models.CreateComputeCapacityReportDetails(
-        availability_domain=availability_domain,
-        compartment_id=ctx.obj['COMPARTMENT'].id,
-        shape_availabilities=[
-            oci.core.models.CreateCapacityReportShapeAvailabilityDetails(
-                instance_shape=shape, instance_shape_config=config, fault_domain=fd)
-            for fd in fds])
-    report = ctx.obj['OCI_CC_CLIENT'][region].create_compute_capacity_report(
-        create_compute_capacity_report_details=details,
-        retry_strategy=ctx.obj['RETRY_STRATEGY']).data
-    return {sa.fault_domain: {'status': sa.availability_status,
-                              'available_count': sa.available_count}
-            for sa in report.shape_availabilities}
+    return capacity_report(
+        ctx.obj['OCI_CC_CLIENT'][region], ctx.obj['COMPARTMENT'].id, availability_domain,
+        fault_domains_for_ad(ctx, region, availability_domain),
+        shape, ocpus, memory_in_gbs, retry_strategy=ctx.obj['RETRY_STRATEGY'])
 
 def assign_fault_domains(capacity, placement_ads, current=None):
     '''
