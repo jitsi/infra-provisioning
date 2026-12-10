@@ -25,7 +25,10 @@ fi
 
 LOCAL_PATH=$(dirname "${BASH_SOURCE[0]}")
 
+# The caller's list wins over the site's, so a rollout can start with one source environment.
+CALLER_SOURCE_ENVIRONMENTS="$RTMP_RECEIVER_SOURCE_ENVIRONMENTS"
 [ -e "$LOCAL_PATH/../sites/$ENVIRONMENT/stack-env.sh" ] && . "$LOCAL_PATH/../sites/$ENVIRONMENT/stack-env.sh"
+[ -n "$CALLER_SOURCE_ENVIRONMENTS" ] && RTMP_RECEIVER_SOURCE_ENVIRONMENTS="$CALLER_SOURCE_ENVIRONMENTS"
 
 [ -e "$LOCAL_PATH/../clouds/all.sh" ] && . "$LOCAL_PATH/../clouds/all.sh"
 [ -e "$LOCAL_PATH/../clouds/oracle.sh" ] && . "$LOCAL_PATH/../clouds/oracle.sh"
@@ -89,6 +92,8 @@ set -x
 
 [ -n "$RTMP_RECEIVER_VERSION" ] && export NOMAD_VAR_mediamtx_version="$RTMP_RECEIVER_VERSION"
 export NOMAD_VAR_ssl_cert_name="$RTMP_RECEIVER_CERTIFICATE_NAME"
+# mediamtx must listen on the port the load balancer forwards to (terraform/nomad-pool).
+[ "${NOMAD_PRIVATE_RTMP_PORT:-0}" -gt 0 ] && export NOMAD_VAR_rtmps_port="$NOMAD_PRIVATE_RTMP_PORT"
 
 NOMAD_JOB_PATH="$LOCAL_PATH/../nomad"
 NOMAD_DC="$ENVIRONMENT-$ORACLE_REGION"

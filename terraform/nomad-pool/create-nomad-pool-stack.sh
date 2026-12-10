@@ -29,6 +29,12 @@ if [ -z "$ORACLE_REGION" ]; then
   exit 203
 fi
 
+# Without source CIDRs the LB NSG admits nobody, and the apply still succeeds.
+if [ "${NOMAD_PRIVATE_RTMP_PORT:-0}" -gt 0 ] && [ "${NOMAD_PRIVATE_RTMP_INGRESS_CIDRS:-[]}" == "[]" ]; then
+  echo "NOMAD_PRIVATE_RTMP_PORT is set but NOMAD_PRIVATE_RTMP_INGRESS_CIDRS is empty. Exiting..."
+  exit 203
+fi
+
 # in-region git mirror, opt in per environment with GIT_MIRROR_HOST=auto
 [ -e "$LOCAL_PATH/../../scripts/git-mirror-lib.sh" ] && . "$LOCAL_PATH/../../scripts/git-mirror-lib.sh"
 resolve_git_mirror_host

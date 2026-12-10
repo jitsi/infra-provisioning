@@ -61,7 +61,8 @@ Run every command with the hosting `ENVIRONMENT` and `ORACLE_REGION`. The comman
 need `scripts/vault-login.sh` from the customizations repo, or a vault login of your own.
 
 1. Open the port on the pool nodes. Set `iptables_nomad_extra_tcp_ports_by_pool_type` in the site's
-   `vars.yml`, for example `{ general: ["1935"] }`.
+   `vars.yml`, for example `{ general: ["1935"] }`. The setting comes from
+   jitsi/infra-configuration#1074, so that change must be merged first.
    New nodes get the rule at boot. On the existing nodes, rotate the pool or add the rule by hand.
 
 2. Add the listener to the private load balancer. Set the `NOMAD_PRIVATE_RTMP_*` settings, then

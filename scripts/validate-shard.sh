@@ -176,12 +176,14 @@ if [ -n "${VOX_ACCOUNT_ID}" ]; then
   export SIP_JIBRI_DIAL_OUT_URL="${VIDEO_DIAL_OUT_URL}"
   export YTUBE_TEST_STREAM_KEY="${TEST_YTUBE_TEST_STREAM_KEY}"
   export YTUBE_TEST_BROADCAST_ID="${TEST_YTUBE_TEST_BROADCAST_ID}"
-  # Jibri takes a full rtmp(s):// URL as the stream key, so the receiver URL from vault replaces the
-  # YouTube key. The stream name becomes the shard, so shards validated at the same time publish to
-  # different paths and do not take each other's stream over.
-  if [ -n "$LIVE_STREAMING_URL" ]; then
-    export YTUBE_TEST_STREAM_KEY="$(echo "$LIVE_STREAMING_URL" | sed -E "s#^(rtmps?://[^/]+/[^/?]+/)[^?]*#\1${SHARD}#")"
-  fi
+fi
+
+# Jibri takes a full rtmp(s):// URL as the stream key, so the receiver URL from vault replaces the
+# YouTube key. The stream name becomes the shard, so shards validated at the same time publish to
+# different paths and do not take each other's stream over. Outside the VOX_ACCOUNT_ID block, so
+# an environment without dial-in still runs the live-streaming test instead of skipping it.
+if [ -n "$LIVE_STREAMING_URL" ]; then
+  export YTUBE_TEST_STREAM_KEY="$(echo "$LIVE_STREAMING_URL" | sed -E "s#^(rtmps?://[^/]+/[^/?]+/)[^?]*#\1${SHARD}#")"
 fi
 
 pushd "$TMPDIR"
