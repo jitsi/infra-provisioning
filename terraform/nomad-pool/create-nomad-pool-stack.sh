@@ -325,4 +325,6 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var "infra_configuration_repo=$INFRA_CONFIGURATION_REPO" \
   -var "infra_customizations_repo=$INFRA_CUSTOMIZATIONS_REPO" \
   -var "git_mirror_host=$GIT_MIRROR_HOST" \
+  -var "private_rtmp_port=${NOMAD_PRIVATE_RTMP_PORT:-0}" \
+  -var "private_rtmp_ingress_cidrs=${NOMAD_PRIVATE_RTMP_INGRESS_CIDRS:-[]}" \
   $ACTION_POST_PARAMS $TF_POST_PARAMS

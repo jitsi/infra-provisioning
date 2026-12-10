@@ -73,6 +73,14 @@ variable "infra_customizations_repo" {}
 variable "git_mirror_host" {
   default = ""
 }
+# A TCP passthrough on the private LB for the RTMPS receiver. 0 leaves the LB HTTP-only.
+variable "private_rtmp_port" {
+  default = 0
+}
+variable "private_rtmp_ingress_cidrs" {
+  type    = list(string)
+  default = []
+}
 
 locals {
   common_freeform_tags = {
@@ -517,6 +525,60 @@ resource "oci_load_balancer_listener" "private_redirect_listener" {
   protocol = "HTTP"
 }
 
+resource "oci_load_balancer_backend_set" "oci_load_balancer_private_rtmp_bs" {
+  count = var.private_rtmp_port > 0 ? 1 : 0
+  load_balancer_id = oci_load_balancer.private_oci_load_balancer.id
+  name = "NomadPrivateRtmpBS"
+  policy = "ROUND_ROBIN"
+  health_checker {
+    protocol = "TCP"
+    port = var.private_rtmp_port
+    retries = 3
+  }
+}
+
+resource "oci_load_balancer_listener" "private_rtmp_listener" {
+  count = var.private_rtmp_port > 0 ? 1 : 0
+  load_balancer_id = oci_load_balancer.private_oci_load_balancer.id
+  name = "NomadPrivateRtmpListener"
+  port = var.private_rtmp_port
+  default_backend_set_name = oci_load_balancer_backend_set.oci_load_balancer_private_rtmp_bs[0].name
+  protocol = "TCP"
+}
+
+resource "oci_core_network_security_group_security_rule" "private_lb_rtmp_ingress" {
+  for_each = var.private_rtmp_port > 0 ? toset(var.private_rtmp_ingress_cidrs) : toset([])
+  network_security_group_id = oci_core_network_security_group.nomad_private_lb_security_group.id
+  direction = "INGRESS"
+  protocol = "6"
+  source = each.value
+  stateless = false
+
+  tcp_options {
+    destination_port_range {
+      max = var.private_rtmp_port
+      min = var.private_rtmp_port
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "pool_rtmp_ingress_from_lb" {
+  count = var.private_rtmp_port > 0 ? 1 : 0
+  network_security_group_id = var.security_group_id
+  direction = "INGRESS"
+  protocol = "6"
+  source = oci_core_network_security_group.nomad_private_lb_security_group.id
+  source_type = "NETWORK_SECURITY_GROUP"
+  stateless = false
+
+  tcp_options {
+    destination_port_range {
+      max = var.private_rtmp_port
+      min = var.private_rtmp_port
+    }
+  }
+}
+
 resource "oci_dns_rrset" "pool_dns_record" {
   zone_name_or_id = var.dns_zone_name
   domain = var.dns_name
@@ -570,6 +632,16 @@ resource "oci_core_instance_pool" "oci_instance_pool" {
     backend_set_name = oci_load_balancer_backend_set.oci_load_balancer_private_bs.name
     port = 9997
     vnic_selection = "PrimaryVnic"
+  }
+
+  dynamic "load_balancers" {
+    for_each = var.private_rtmp_port > 0 ? [1] : []
+    content {
+      load_balancer_id = oci_load_balancer.private_oci_load_balancer.id
+      backend_set_name = oci_load_balancer_backend_set.oci_load_balancer_private_rtmp_bs[0].name
+      port = var.private_rtmp_port
+      vnic_selection = "PrimaryVnic"
+    }
   }
 
   freeform_tags = local.common_freeform_tags
