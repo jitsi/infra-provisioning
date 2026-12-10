@@ -50,6 +50,7 @@ All deployment-specific values come from the customizations repo.
 | --- | --- | --- |
 | `NOMAD_PRIVATE_RTMP_PORT` | hosting site `stack-env.sh` | The listener port, usually 1935. Unset or 0 means no listener. |
 | `NOMAD_PRIVATE_RTMP_INGRESS_CIDRS` | hosting site `stack-env.sh` | JSON list of the source CIDRs, for example the VCN CIDRs of the source environments. |
+| `NOMAD_PRIVATE_RTMP_POOL_TYPE` | hosting site `stack-env.sh`, optional | The pool type that gets the listener, `general` by default. Every other pool type in the region gets none. |
 | `RTMP_RECEIVER_SOURCE_ENVIRONMENTS` | hosting site `stack-env.sh` | The publishing environments, space-separated. |
 | `RTMP_RECEIVER_CERTIFICATE_NAME` | hosting site `stack-env.sh` | The certificate under `secret/ssl/` in vault. It must match the receiver hostname. |
 | `iptables_nomad_extra_tcp_ports_by_pool_type` | hosting site `vars.yml` | Maps a pool type to its ports. The `general` key must include the listener port, so the pool nodes accept it (infra-configuration). |

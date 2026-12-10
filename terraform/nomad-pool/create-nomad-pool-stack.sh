@@ -29,6 +29,13 @@ if [ -z "$ORACLE_REGION" ]; then
   exit 203
 fi
 
+# The RTMPS listener belongs to one pool type. A site sets NOMAD_PRIVATE_RTMP_* per region, and
+# every other pool type built from this stack in that region gets no listener.
+[ -z "$NOMAD_PRIVATE_RTMP_POOL_TYPE" ] && NOMAD_PRIVATE_RTMP_POOL_TYPE="general"
+if [ "$POOL_TYPE" != "$NOMAD_PRIVATE_RTMP_POOL_TYPE" ]; then
+  NOMAD_PRIVATE_RTMP_PORT=0
+fi
+
 # Without source CIDRs the LB NSG admits nobody, and the apply still succeeds.
 if [ "${NOMAD_PRIVATE_RTMP_PORT:-0}" -gt 0 ] && [ "${NOMAD_PRIVATE_RTMP_INGRESS_CIDRS:-[]}" == "[]" ]; then
   echo "NOMAD_PRIVATE_RTMP_PORT is set but NOMAD_PRIVATE_RTMP_INGRESS_CIDRS is empty. Exiting..."
