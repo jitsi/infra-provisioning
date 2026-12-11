@@ -1042,9 +1042,31 @@ groups:
         bug or bad service metadata in consul), leaving haproxy running on a stale
         config while shards come and go. Check /var/log/consul-template on the host
         for the rejected *.invalid config and run 'haproxy -c -f <file>' against it
-        to see the fatal error.
+        to see the fatal error. If the config passed validation but haproxy did not
+        load it, 'journalctl -u haproxy' shows "Loading failure!" and the reason.
+        The next consul change that alters the rendered config retries on its own.
+        A failure that persists, such as a port conflict or a missing certificate,
+        fails on every retry: fix the cause first. To retry at once on the host, run
+        'sudo cp /etc/haproxy/haproxy.cfg /tmp/haproxy.cfg.test && sudo service consul-template reload',
+        or run the reconfigure-haproxy Jenkins job.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=haproxy_reconfig_failed
+  - alert: HAProxy_Server_Held_Out
+    expr: max by (host, proxy, server, state) (haproxy_server_status{state="MAINT"} or haproxy_server_status{state="DRAIN", proxy!~"release-.*"}) == 1
+    for: 1h
+    labels:
+      service: jitsi
+      severity: warn
+    annotations:
+      summary: haproxy server {{ $labels.server }} is in {{ $labels.state }} on {{ $labels.host }} in ${var.dc}
+      description: >-
+        Server {{ $labels.server }} in backend {{ $labels.proxy }} on {{ $labels.host }}
+        has been in {{ $labels.state }} for 1 hour. Haproxy keeps this state across
+        reloads and restarts. If nobody set it on purpose,
+        clear it: echo "set server {{ $labels.proxy }}/{{ $labels.server }} state ready"
+        | sudo socat /run/haproxy/admin.sock stdio
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=haproxy_server_held_out
   - alert: HAProxy_LB_Bandwidth_High
     expr: oci_lbaas_peak_bandwidth{lb_name=~".*haproxy.*"} > 2400
     for: 2m
