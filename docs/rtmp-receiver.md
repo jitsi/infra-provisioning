@@ -67,7 +67,11 @@ need `scripts/vault-login.sh` from the customizations repo, or a vault login of 
    New nodes get the rule at boot. On the existing nodes, rotate the pool or add the rule by hand.
 
 2. Add the listener to the private load balancer. Set the `NOMAD_PRIVATE_RTMP_*` settings, then
-   plan and apply the pool stack. The plan must show the instance pool updated in place:
+   plan and apply the pool stack. The plan must show the instance pool updated in place.
+
+   Run the plan as soon as the site settings merge, before any rotation of the pool.
+   `rotate-nomad-pool-oracle.sh` runs the stack wrapper, which applies with `-auto-approve`. So the
+   next rotation adds the listener and the NSG rules with no plan review.
 
    ```bash
    ACTION=plan terraform/nomad-pool/create-nomad-pool-stack.sh
@@ -110,8 +114,16 @@ need `scripts/vault-login.sh` from the customizations repo, or a vault login of 
   ends, the receiver expects the old password and that environment's tests fail.
 - **Adding a source environment.** Add its CIDRs to `NOMAD_PRIVATE_RTMP_INGRESS_CIDRS` and apply
   the pool stack. Add it to `RTMP_RECEIVER_SOURCE_ENVIRONMENTS`, add its URL to vault, and deploy.
+- **Adding a region to a source environment.** Add the VCN CIDR of the new region to
+  `NOMAD_PRIVATE_RTMP_INGRESS_CIDRS`. Then apply the pool stack. The new region also needs a private
+  route to the hosting region. Until both are in place, its live-streaming tests fail.
 - **Replacing nodes.** The job is a system job, so every general pool node runs one receiver. Pool
   rotation needs no special steps, if the new nodes have the iptables rule from step 1.
 - **Monitoring.** The hosting site can add an alert on the job in `prometheus_custom_alerts`. The
   live-streaming test is the end-to-end check. A broken NSG, iptables rule or DNS record shows as
-  failing live-streaming tests.
+  failing live-streaming tests. When the tests fail, check in this order:
+
+  1. The NSG rules. The load balancer NSG must admit the port from the VCN of the failing source.
+  2. The iptables rule. Every general pool node must accept the port. A node without the rule shows
+     as an unhealthy backend in `oci lb backend-set-health get`.
+  3. DNS. The receiver hostname must resolve to the private load balancer from the source network.
