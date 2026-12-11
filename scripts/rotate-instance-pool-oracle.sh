@@ -100,13 +100,14 @@ INSTANCE_COUNT=$(echo $EXISTING_INSTANCES| jq -r ".|length")
 
 # OCI lists an instance's backend sets in no fixed order, so "first" could gate on any of them.
 if [ -z "$LB_BACKEND_SET_NAME" ]; then
-  MAX_BACKEND_SETS=$(echo "$EXISTING_INSTANCES" | jq '[.[] | ."load-balancer-backends" // [] | length] | max // 0')
-  if [[ "$MAX_BACKEND_SETS" -gt 1 ]]; then
-    echo "Instances in pool $INSTANCE_POOL_ID have $MAX_BACKEND_SETS load balancer backend sets; set LB_BACKEND_SET_NAME to the one to check. Exiting..."
+  # Count across the pool, not per instance: the name taken from the first instance is kept for the rest.
+  BACKEND_SET_COUNT=$(echo "$EXISTING_INSTANCES" | jq '[.[]."load-balancer-backends"[]? | [."load-balancer-id", ."backend-set-name"]] | unique | length')
+  if [[ "$BACKEND_SET_COUNT" -gt 1 ]]; then
+    echo "Instances in pool $INSTANCE_POOL_ID are in $BACKEND_SET_COUNT load balancer backend sets; set LB_BACKEND_SET_NAME to the one to check. Exiting..."
     exit 223
   fi
 else
-  # Without this, a name no instance carries finds no LB and the rotation runs with no health gate.
+  # Without this, an instance with backends but none in this set finds no LB and is replaced with no health gate.
   UNMATCHED_INSTANCES=$(echo "$EXISTING_INSTANCES" | jq --arg bs "$LB_BACKEND_SET_NAME" '[.[] | ."load-balancer-backends" // [] | select(length > 0 and all(.[]; ."backend-set-name" != $bs))] | length')
   if [[ "$UNMATCHED_INSTANCES" -gt 0 ]]; then
     echo "$UNMATCHED_INSTANCES instances in pool $INSTANCE_POOL_ID have load balancer backends but none in backend set $LB_BACKEND_SET_NAME. Exiting..."
