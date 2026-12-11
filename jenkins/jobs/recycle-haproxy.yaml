@@ -30,6 +30,14 @@
           name: BARON_MAX_MISSING_ENTRIES
           description: "Most stick table entries baron may report missing for the checks to pass. Leave empty for the script default (5)."
           trim: true
+      - string:
+          name: SKIP_CAPACITY_CHECK
+          description: "Set to true to double the pools without first checking that OCI has the host capacity for the new instances"
+          trim: true
+      - string:
+          name: CAPACITY_HEADROOM
+          description: "Spare instances of host capacity each pool needs on top of what doubling adds. Leave empty for the default (2)."
+          trim: true
       - infra-repo-params
       - governance-params
 

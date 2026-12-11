@@ -3,6 +3,15 @@
 # recycle-haproxy-oracle.sh
 # replace haproxies in an Oracle environment with fresh instances via scaling up
 # the instance pool, reconfiguring to allow a remesh, then scaling back down
+#
+# Every pool in the environment is doubled in one step, so the scale up first
+# checks that OCI has the host capacity for all of them (pool.py check_capacity)
+# and resizes none if any is short. A region with no capacity would otherwise
+# leave the other regions doubled, with new haproxies in service, for as long
+# as the shortage lasts. The waits on the pools time out for the same reason.
+#   SKIP_CAPACITY_CHECK=true   scale up without the capacity check
+#   CAPACITY_HEADROOM=<n>      spare instances of capacity each pool needs (default 2)
+#   POOL_WAIT_TIMEOUT=<min>    minutes to wait for the pools to resize (default 20)
 
 #IF THE CURRENT DIRECTORY HAS stack-env.sh THEN INCLUDE IT
 [ -e ./stack-env.sh ] && . ./stack-env.sh
@@ -98,6 +107,10 @@ function scale_up_haproxy_oracle() {
 
   echo -e "\n## recycle-haproxy-oracle: double the size of all haproxy instance pools"
   ENVIRONMENT=$ENVIRONMENT ROLE=haproxy $LOCAL_PATH/pool.py double --wait
+  if [ $? -gt 0 ]; then
+    echo "## ERROR: the haproxy pools did not all double, see the pool.py lines above for which and why"
+    return 1
+  fi
 
   echo -e "\n## wait 90 seconds for ssh keys to get installed on new instances"
   sleep 90
@@ -137,6 +150,10 @@ function scale_down_haproxy_oracle() {
 
   echo -e "\n## recycle-haproxy-oracle: halve the size of all haproxy instance pools"
   ENVIRONMENT=$ENVIRONMENT MINIMUM_POOL_SIZE=2 ROLE=haproxy $LOCAL_PATH/pool.py halve --wait
+  if [ $? -gt 0 ]; then
+    echo "## ERROR: the haproxy pools did not all settle after the scale down, see the pool.py lines above"
+    return 1
+  fi
 
 }
 
