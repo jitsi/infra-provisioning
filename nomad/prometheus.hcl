@@ -1042,8 +1042,7 @@ groups:
         bug or bad service metadata in consul), leaving haproxy running on a stale
         config while shards come and go. Check /var/log/consul-template on the host
         for the rejected *.invalid config and run 'haproxy -c -f <file>' against it
-        to see the fatal error. A failed save of the server states also fails the
-        reload: check 'journalctl -u haproxy' for the ExecReload error.
+        to see the fatal error.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=haproxy_reconfig_failed
   - alert: HAProxy_Server_Held_Out
