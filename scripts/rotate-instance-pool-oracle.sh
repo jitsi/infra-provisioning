@@ -98,6 +98,15 @@ EXISTING_INSTANCE_DATA=$(oci compute-management instance-pool list-instances --c
 EXISTING_INSTANCES="$(echo "$EXISTING_INSTANCE_DATA" | jq .data)"
 INSTANCE_COUNT=$(echo $EXISTING_INSTANCES| jq -r ".|length")
 
+# OCI lists an instance's backend sets in no fixed order, so "first" could gate on any of them.
+if [ -z "$LB_BACKEND_SET_NAME" ]; then
+  MAX_BACKEND_SETS=$(echo "$EXISTING_INSTANCES" | jq '[.[] | ."load-balancer-backends" // [] | length] | max // 0')
+  if [[ "$MAX_BACKEND_SETS" -gt 1 ]]; then
+    echo "Instances in pool $INSTANCE_POOL_ID have $MAX_BACKEND_SETS load balancer backend sets; set LB_BACKEND_SET_NAME to the one to check. Exiting..."
+    exit 223
+  fi
+fi
+
 export DESIRED_CAPACITY=$INSTANCE_COUNT
 
 echo "Rotating instance pool $INSTANCE_POOL_ID"
@@ -153,14 +162,15 @@ if [[ $INSTANCE_COUNT -gt 0 ]]; then
       . $INSTANCE_PRE_DETACH_SCRIPT $SSH_USER
     fi
 
-    # look up current load balancer, use if defined
-    LOAD_BALANCER_ID=$(echo "$DETAILS"  | jq -r '."load-balancer-backends"|first|."load-balancer-id"')
-    [[ "$LOAD_BALANCER_ID" == "null" ]] && LOAD_BALANCER_ID=
-
     if [ -z "$LB_BACKEND_SET_NAME" ]; then
       LB_BACKEND_SET_NAME=$(echo "$DETAILS"  | jq -r '."load-balancer-backends"|first|."backend-set-name"')
       [[ "$LB_BACKEND_SET_NAME" == "null" ]] && LB_BACKEND_SET_NAME=
     fi
+
+    # look up current load balancer, use if defined
+    LOAD_BALANCER_ID=$(echo "$DETAILS"  | jq -r --arg bs "$LB_BACKEND_SET_NAME" '[."load-balancer-backends"[]? | select(."backend-set-name" == $bs)] | first | ."load-balancer-id"')
+    [[ "$LOAD_BALANCER_ID" == "null" ]] && LOAD_BALANCER_ID=
+    [ -n "$LOAD_BALANCER_ID" ] && echo "Checking backend set $LB_BACKEND_SET_NAME on load balancer $LOAD_BALANCER_ID"
 
     # if an existing LB is found, update expected count based on existing count
     if [ -n "$LOAD_BALANCER_ID" ]; then
