@@ -66,14 +66,23 @@ else
     for i in `seq 0 $((INSTANCE_COUNT-1))`; do
       DETAILS="$(echo "$EXISTING_INSTANCES" | jq ".[$i]")"
       INSTANCE_ID="$(echo "$DETAILS"  | jq -r ".id")"
-
-      # look up current load balancer, use if defined
-      LOAD_BALANCER_ID=$(echo "$DETAILS"  | jq -r '."load-balancer-backends"|first|."load-balancer-id"')
-      [[ "$LOAD_BALANCER_ID" == "null" ]] && LOAD_BALANCER_ID=
-      LB_BACKEND_SET_NAME=$(echo "$DETAILS"  | jq -r '."load-balancer-backends"|first|."backend-set-name"')
-      [[ "$LB_BACKEND_SET_NAME" == "null" ]] && LB_BACKEND_SET_NAME=
     done
   fi
+
+  # Select the fabio backend sets by name: OCI lists an instance's backend sets in no fixed order, and
+  # the pool can carry other sets (NomadPrivateRtmpBS) whose health says nothing about fabio.
+  FABIO_BACKEND_SETS=$(echo "$EXISTING_INSTANCES" | jq -r '[.[]."load-balancer-backends"[]?
+      | select(."backend-set-name" == "NomadPublicBS" or ."backend-set-name" == "NomadPrivateBS")
+      | "\(."load-balancer-id"),\(."backend-set-name")"] | unique | .[]')
+  ANY_BACKEND_COUNT=$(echo "$EXISTING_INSTANCES" | jq '[.[]."load-balancer-backends"[]?] | length')
+  if [[ "$ANY_BACKEND_COUNT" -gt 0 ]] && [ -z "$FABIO_BACKEND_SETS" ]; then
+    echo "Instances in pool $INSTANCE_POOL_ID have load balancer backends, but none in NomadPublicBS or NomadPrivateBS. Exiting before any change..."
+    exit 227
+  fi
+
+  backend_set_health() {
+    oci lb backend-set-health get --region "$ORACLE_REGION" --load-balancer-id "${1%,*}" --backend-set-name "${1#*,}"
+  }
 
   # first apply changes to instance configuration, etc
   $LOCAL_PATH/../terraform/nomad-pool/create-nomad-pool-stack.sh $SSH_USER
@@ -86,45 +95,48 @@ else
 
   ENVIRONMENT=$ENVIRONMENT ROLE=nomad-pool INSTANCE_POOL_ID=$INSTANCE_POOL_ID ORACLE_REGIONS=$ORACLE_REGION $LOCAL_PATH/pool.py inventory
 
-  # check if the load balancer is healthy before proceeding
-  if [ ! -z "$LOAD_BALANCER_ID" ]; then
-    CURRENT_LB_BACKEND_HEALTH=$(oci lb backend-set-health get --region "$ORACLE_REGION" --backend-set-name "$LB_BACKEND_SET_NAME" --load-balancer-id "$LOAD_BALANCER_ID")
-    CURRENT_LB_BACKEND_OVERALL_STATUS=$(echo $CURRENT_LB_BACKEND_HEALTH | jq -r '.data.status')
+  # check that each fabio backend set is healthy before proceeding
+  for BACKEND_SET in $FABIO_BACKEND_SETS; do
+    echo "## rotate-nomad-poool-oracle: checking backend set ${BACKEND_SET#*,} before scale up"
+    CURRENT_LB_BACKEND_OVERALL_STATUS=$(backend_set_health "$BACKEND_SET" | jq -r '.data.status')
     if [ "$CURRENT_LB_BACKEND_OVERALL_STATUS" != 'OK' ]; then
-      echo "State of existing load balancer for nomad instance pool is not ok; exiting before scale up."
+      echo "State of backend set ${BACKEND_SET#*,} for nomad instance pool is ${CURRENT_LB_BACKEND_OVERALL_STATUS:-unknown}, not OK; exiting before scale up."
       exit 5
     fi
-  fi
+  done
 
   # next scale up by 2X
   echo -e "\n## rotate-nomad-poool-oracle: double the size of nomad pool"
   ENVIRONMENT=$ENVIRONMENT ROLE=nomad-pool INSTANCE_POOL_ID=$INSTANCE_POOL_ID ORACLE_REGIONS=$ORACLE_REGION $LOCAL_PATH/pool.py double --wait
 
   # wait for load balancer to see new instances go healthy
-  if [ ! -z "$LOAD_BALANCER_ID" ]; then
+  if [ -n "$FABIO_BACKEND_SETS" ]; then
     # Wait for the LB to see all the backends (including the newly added instance) healthy to avoid downtime
-    WAIT_TOTAL=0
-    LATEST_LB_BACKEND_HEALTH=$(oci lb backend-set-health get --region "$ORACLE_REGION" --backend-set-name "$LB_BACKEND_SET_NAME" --load-balancer-id "$LOAD_BALANCER_ID")
-    LATEST_LB_BACKEND_OVERALL_STATUS=$(echo $LATEST_LB_BACKEND_HEALTH | jq -r '.data.status')
-    while [ "$LATEST_LB_BACKEND_OVERALL_STATUS" != 'OK' ]; do
-      if [ $WAIT_TOTAL -gt $MAX_WAIT_SECONDS ]; then
-        echo "Exceeding max waiting time of $MAX_WAIT_SECONDS seconds for the load balancer backend state to reach OK status again, current status is $LATEST_LB_BACKEND_OVERALL_STATUS. Something is wrong, exiting..."
-        exit 224
-      fi
-
-      echo "Waiting for the load balancer backend state to reach OK status again. Current status is $LATEST_LB_BACKEND_OVERALL_STATUS."
-      sleep $WAIT_INTERVAL_SECONDS
-      WAIT_TOTAL=$((WAIT_TOTAL + WAIT_INTERVAL_SECONDS))
-      LATEST_LB_BACKEND_HEALTH=$(oci lb backend-set-health get --region "$ORACLE_REGION" --backend-set-name "$LB_BACKEND_SET_NAME" --load-balancer-id "$LOAD_BALANCER_ID")
+    for BACKEND_SET in $FABIO_BACKEND_SETS; do
+      echo "## rotate-nomad-poool-oracle: waiting for backend set ${BACKEND_SET#*,} after scale up"
+      WAIT_TOTAL=0
+      LATEST_LB_BACKEND_HEALTH=$(backend_set_health "$BACKEND_SET")
       LATEST_LB_BACKEND_OVERALL_STATUS=$(echo $LATEST_LB_BACKEND_HEALTH | jq -r '.data.status')
+      while [ "$LATEST_LB_BACKEND_OVERALL_STATUS" != 'OK' ]; do
+        if [ $WAIT_TOTAL -gt $MAX_WAIT_SECONDS ]; then
+          echo "Exceeding max waiting time of $MAX_WAIT_SECONDS seconds for backend set ${BACKEND_SET#*,} to reach OK status again, current status is $LATEST_LB_BACKEND_OVERALL_STATUS. Something is wrong, exiting..."
+          exit 224
+        fi
+
+        echo "Waiting for backend set ${BACKEND_SET#*,} to reach OK status again. Current status is $LATEST_LB_BACKEND_OVERALL_STATUS."
+        sleep $WAIT_INTERVAL_SECONDS
+        WAIT_TOTAL=$((WAIT_TOTAL + WAIT_INTERVAL_SECONDS))
+        LATEST_LB_BACKEND_HEALTH=$(backend_set_health "$BACKEND_SET")
+        LATEST_LB_BACKEND_OVERALL_STATUS=$(echo $LATEST_LB_BACKEND_HEALTH | jq -r '.data.status')
+      done
+      # confirm that final count matches expectations
+      BACKEND_COUNT=$(echo $LATEST_LB_BACKEND_HEALTH | jq -r '.data."total-backend-count"')
+      EXPECTED_COUNT=$(( $INSTANCE_COUNT * 2))
+      if [[ "$BACKEND_COUNT" -ne "$EXPECTED_COUNT" ]]; then
+        echo "Found $BACKEND_COUNT healthy backends in ${BACKEND_SET#*,}, expected $EXPECTED_COUNT. Something went wrong, exiting..."
+        exit 225
+      fi
     done
-    # confirm that final count matches expectations
-    BACKEND_COUNT=$(echo $LATEST_LB_BACKEND_HEALTH | jq -r '.data."total-backend-count"')
-    EXPECTED_COUNT=$(( $INSTANCE_COUNT * 2))
-    if [[ "$BACKEND_COUNT" -ne "$EXPECTED_COUNT" ]]; then
-      echo "Found $BACKEND_COUNT healthy backends, expected $EXPECTED_COUNT. Something went wrong, exiting..."
-      exit 225
-    fi
   else
     # No load balancer to detect healthy state, so wait for fixed duration before continuing
     if [[ $i -lt $((INSTANCE_COUNT-1)) ]]; then
@@ -147,16 +159,17 @@ else
         | .data[]."load-balancer-backends"[]?
         | select(."backend-name" | split(":")[0] | IN($detach[]))
         | [."load-balancer-id", ."backend-set-name", ."backend-name"] | @tsv')
-  if [ -n "$LOAD_BALANCER_ID" ]; then
+  if [ -n "$FABIO_BACKEND_SETS" ]; then
     for IP in $DETACHABLE_IPS; do
       grep -q $'\t'"$IP:" <<< "$LB_DRAIN_BACKENDS" || echo "## WARNING: no load balancer backends found for $IP, it keeps receiving requests"
     done
   fi
-  # The health gate above checks only the first of the pool's LBs. Wait for every backend set, so that
-  # draining the old backends never leaves one with no healthy backend.
-  for BACKEND_SET in $(cut -f1,2 <<< "$LB_DRAIN_BACKENDS" | sort -u | tr '\t' ','); do
+  # Wait only for the fabio sets: a set such as NomadPrivateRtmpBS can stay CRITICAL while its job is down,
+  # and the drain below still covers it.
+  for BACKEND_SET in $FABIO_BACKEND_SETS; do
+    echo "## rotate-nomad-poool-oracle: waiting for backend set ${BACKEND_SET#*,} before draining"
     WAIT_TOTAL=0
-    until [ "$(oci lb backend-set-health get --region "$ORACLE_REGION" --load-balancer-id "${BACKEND_SET%,*}" --backend-set-name "${BACKEND_SET#*,}" | jq -r '.data.status')" == "OK" ]; do
+    until [ "$(backend_set_health "$BACKEND_SET" | jq -r '.data.status')" == "OK" ]; do
       if [ $WAIT_TOTAL -gt $MAX_WAIT_SECONDS ]; then
         echo "## WARNING: backend set ${BACKEND_SET#*,} not OK after $MAX_WAIT_SECONDS seconds, draining anyway"
         break
