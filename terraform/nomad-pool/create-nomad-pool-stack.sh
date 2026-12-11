@@ -29,6 +29,19 @@ if [ -z "$ORACLE_REGION" ]; then
   exit 203
 fi
 
+# The RTMPS listener belongs to one pool type. A site sets NOMAD_PRIVATE_RTMP_* per region, and
+# every other pool type built from this stack in that region gets no listener.
+[ -z "$NOMAD_PRIVATE_RTMP_POOL_TYPE" ] && NOMAD_PRIVATE_RTMP_POOL_TYPE="general"
+if [ "$POOL_TYPE" != "$NOMAD_PRIVATE_RTMP_POOL_TYPE" ]; then
+  NOMAD_PRIVATE_RTMP_PORT=0
+fi
+
+# Without source CIDRs the LB NSG admits nobody, and the apply still succeeds.
+if [ "${NOMAD_PRIVATE_RTMP_PORT:-0}" -gt 0 ] && [ "${NOMAD_PRIVATE_RTMP_INGRESS_CIDRS:-[]}" == "[]" ]; then
+  echo "NOMAD_PRIVATE_RTMP_PORT is set but NOMAD_PRIVATE_RTMP_INGRESS_CIDRS is empty. Exiting..."
+  exit 203
+fi
+
 # in-region git mirror, opt in per environment with GIT_MIRROR_HOST=auto
 [ -e "$LOCAL_PATH/../../scripts/git-mirror-lib.sh" ] && . "$LOCAL_PATH/../../scripts/git-mirror-lib.sh"
 resolve_git_mirror_host
@@ -325,4 +338,6 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var "infra_configuration_repo=$INFRA_CONFIGURATION_REPO" \
   -var "infra_customizations_repo=$INFRA_CUSTOMIZATIONS_REPO" \
   -var "git_mirror_host=$GIT_MIRROR_HOST" \
+  -var "private_rtmp_port=${NOMAD_PRIVATE_RTMP_PORT:-0}" \
+  -var "private_rtmp_ingress_cidrs=${NOMAD_PRIVATE_RTMP_INGRESS_CIDRS:-[]}" \
   $ACTION_POST_PARAMS $TF_POST_PARAMS
