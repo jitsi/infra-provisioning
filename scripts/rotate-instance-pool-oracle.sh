@@ -105,6 +105,13 @@ if [ -z "$LB_BACKEND_SET_NAME" ]; then
     echo "Instances in pool $INSTANCE_POOL_ID have $MAX_BACKEND_SETS load balancer backend sets; set LB_BACKEND_SET_NAME to the one to check. Exiting..."
     exit 223
   fi
+else
+  # Without this, a name no instance carries finds no LB and the rotation runs with no health gate.
+  UNMATCHED_INSTANCES=$(echo "$EXISTING_INSTANCES" | jq --arg bs "$LB_BACKEND_SET_NAME" '[.[] | ."load-balancer-backends" // [] | select(length > 0 and all(.[]; ."backend-set-name" != $bs))] | length')
+  if [[ "$UNMATCHED_INSTANCES" -gt 0 ]]; then
+    echo "$UNMATCHED_INSTANCES instances in pool $INSTANCE_POOL_ID have load balancer backends but none in backend set $LB_BACKEND_SET_NAME. Exiting..."
+    exit 227
+  fi
 fi
 
 export DESIRED_CAPACITY=$INSTANCE_COUNT
@@ -167,7 +174,7 @@ if [[ $INSTANCE_COUNT -gt 0 ]]; then
       [[ "$LB_BACKEND_SET_NAME" == "null" ]] && LB_BACKEND_SET_NAME=
     fi
 
-    # look up current load balancer, use if defined
+    # look up the load balancer that holds LB_BACKEND_SET_NAME, use if defined
     LOAD_BALANCER_ID=$(echo "$DETAILS"  | jq -r --arg bs "$LB_BACKEND_SET_NAME" '[."load-balancer-backends"[]? | select(."backend-set-name" == $bs)] | first | ."load-balancer-id"')
     [[ "$LOAD_BALANCER_ID" == "null" ]] && LOAD_BALANCER_ID=
     [ -n "$LOAD_BALANCER_ID" ] && echo "Checking backend set $LB_BACKEND_SET_NAME on load balancer $LOAD_BALANCER_ID"

@@ -74,6 +74,11 @@ else
   FABIO_BACKEND_SETS=$(echo "$EXISTING_INSTANCES" | jq -r '[.[]."load-balancer-backends"[]?
       | select(."backend-set-name" == "NomadPublicBS" or ."backend-set-name" == "NomadPrivateBS")
       | "\(."load-balancer-id"),\(."backend-set-name")"] | unique | .[]')
+  ANY_BACKEND_COUNT=$(echo "$EXISTING_INSTANCES" | jq '[.[]."load-balancer-backends"[]?] | length')
+  if [[ "$ANY_BACKEND_COUNT" -gt 0 ]] && [ -z "$FABIO_BACKEND_SETS" ]; then
+    echo "Instances in pool $INSTANCE_POOL_ID have load balancer backends, but none in NomadPublicBS or NomadPrivateBS. Exiting before any change..."
+    exit 227
+  fi
 
   backend_set_health() {
     oci lb backend-set-health get --region "$ORACLE_REGION" --load-balancer-id "${1%,*}" --backend-set-name "${1#*,}"
@@ -90,7 +95,7 @@ else
 
   ENVIRONMENT=$ENVIRONMENT ROLE=nomad-pool INSTANCE_POOL_ID=$INSTANCE_POOL_ID ORACLE_REGIONS=$ORACLE_REGION $LOCAL_PATH/pool.py inventory
 
-  # check if the load balancer is healthy before proceeding
+  # check that each fabio backend set is healthy before proceeding
   for BACKEND_SET in $FABIO_BACKEND_SETS; do
     echo "## rotate-nomad-poool-oracle: checking backend set ${BACKEND_SET#*,} before scale up"
     CURRENT_LB_BACKEND_OVERALL_STATUS=$(backend_set_health "$BACKEND_SET" | jq -r '.data.status')
