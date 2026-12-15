@@ -22,9 +22,12 @@ if [ -z "$ORACLE_REGION" ]; then
   exit 203
 fi
 
+#pull in the per-cloud variables, e.g. VPC_IP_SPACE
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
-[ -e "$LOCAL_PATH/../../${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
+[ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
+# an explicit VCN_CIDR_ROOT wins, then the cloud's VPC_IP_SPACE
+[ -z "$VCN_CIDR_ROOT" ] && VCN_CIDR_ROOT="$VPC_IP_SPACE"
 [ -z "$VCN_CIDR_ROOT" ] && VCN_CIDR_ROOT="10.50"
 [ -z "$VCN_CIDR" ] && VCN_CIDR="$VCN_CIDR_ROOT.0.0/16"
 [ -z "$PUBLIC_SUBNET_CIDR" ] && PUBLIC_SUBNET_CIDR="$VCN_CIDR_ROOT.1.0/24"

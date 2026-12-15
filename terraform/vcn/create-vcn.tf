@@ -163,27 +163,44 @@ resource "oci_core_network_security_group_security_rule" "jvb_network_security_g
 
 
 
+// ============ SECURITY LIST ============
+
+// The private security list belongs to terraform/vcn-security-lists, which needs the VCN to exist.
+// It is looked up by name only, so the result is known at plan time. In a new region it is not
+// there yet: run this stack, then vcn-security-lists, then this stack again to add the subnets.
+data "oci_core_security_lists" "private_security_list" {
+  compartment_id = var.compartment_ocid
+  display_name   = "${var.resource_name_root}-PrivateSecurityList"
+}
+
+locals {
+  private_security_list_ids = data.oci_core_security_lists.private_security_list.security_lists[*].id
+  create_subnets            = length(local.private_security_list_ids) > 0
+}
+
 // ============ SUBNETS ============
 
 resource "oci_core_subnet" "public_subnet" {
-  depends_on          = [oci_core_network_security_group.public_network_security_group, oci_core_security_list.private_security_list]
+  count               = local.create_subnets ? 1 : 0
+  depends_on          = [oci_core_network_security_group.public_network_security_group]
   cidr_block          = var.public_subnet_cidr
   display_name        = "${var.resource_name_root}-PublicSubnet1"
   dns_label           = "pubsubnet1"
   compartment_id      = var.compartment_ocid
   vcn_id              = oci_core_vcn.vcn.id
-  security_list_ids   = ["${oci_core_security_list.private_security_list.id}"]
+  security_list_ids   = [local.private_security_list_ids[0]]
   route_table_id      = oci_core_route_table.route_table.id
 }
 
 resource "oci_core_subnet" "jvb_subnet" {
-  depends_on          = [oci_core_network_security_group.jvb_network_security_group, oci_core_security_list.private_security_list]
+  count               = local.create_subnets ? 1 : 0
+  depends_on          = [oci_core_network_security_group.jvb_network_security_group]
   cidr_block          = var.jvb_subnet_cidr
   display_name        = "${var.resource_name_root}-JVBSubnet64"
   dns_label           = "jvbsubnet64"
   compartment_id      = var.compartment_ocid
   vcn_id              = oci_core_vcn.vcn.id
-  security_list_ids   = ["${oci_core_security_list.private_security_list.id}"]
+  security_list_ids   = [local.private_security_list_ids[0]]
   route_table_id      = oci_core_route_table.route_table.id
 }
 
@@ -202,7 +219,7 @@ output "internet_gateway_name" {
 }
 
 output "private_security_list_name" {
-  value = oci_core_security_list.private_security_list.display_name
+  value = join("", data.oci_core_security_lists.private_security_list.security_lists[*].display_name)
 }
 
 output "public_network_security_group_name" {
@@ -214,9 +231,9 @@ output "jvb_network_security_group_name" {
 }
 
 output "public_subnet_name" {
-  value = oci_core_subnet.public_subnet.display_name
+  value = join("", oci_core_subnet.public_subnet[*].display_name)
 }
 
 output "jvb_subnet_name" {
-  value = oci_core_subnet.jvb_subnet.display_name
+  value = join("", oci_core_subnet.jvb_subnet[*].display_name)
 }
