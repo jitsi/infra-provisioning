@@ -1132,6 +1132,46 @@ groups:
         one unhealthy shard can alert from several datacenters at once.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=shard_http_5xx
+  # vector drops a counter that sees no new line for 60s, so increase() misses a
+  # short burst; a series that exists at all in the window means a rejection
+  - alert: Shard_XMPP_Connect_Limited
+    expr: max by (shard) (max_over_time(nginx_xmpp_connect_limited_total{result="REJECTED"}[5m])) > 0
+    for: 0m
+    labels:
+      service: jitsi
+      severity: warn
+    annotations:
+      summary: shard {{ $labels.shard }} in ${var.dc} is rejecting new XMPP connections
+      description: >-
+        nginx on shard {{ $labels.shard }} in ${var.dc} answered at least
+        {{ $value | printf "%.0f" }} XMPP websocket connects with 429 in the last 5
+        minutes, because connects arrived faster than the per-shard cap. Those users
+        see a disconnect and must join again. Find the zone and the tenant in Loki
+        with {task="nginx-xmpp-connect-limit", job="shard-{{ $labels.shard }}"} |= "REJECTED ".
+        zone=xmpp-new-connect means new joins, zone=xmpp-resume means stream resumes.
+        If the haproxy tenant cap did not also fire, the load came from many tenants
+        at once or from more than one haproxy.
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=shard_xmpp_connect_limited
+  - alert: Shard_XMPP_Connect_Limited_Dry_Run
+    expr: max by (shard) (max_over_time(nginx_xmpp_connect_limited_total{result="REJECTED_DRY_RUN"}[5m])) > 0
+    for: 0m
+    labels:
+      service: jitsi
+      severity: smoke
+    annotations:
+      summary: shard {{ $labels.shard }} in ${var.dc} would reject XMPP connections if the cap enforced
+      description: >-
+        nginx on shard {{ $labels.shard }} in ${var.dc} logged at least
+        {{ $value | printf "%.0f" }} XMPP websocket connects over the per-shard cap in
+        the last 5 minutes. The cap is in dry run, so nginx let them through. With
+        enforcement on, those users would get a 429 and must join again. Check the
+        zone and the tenant in Loki with
+        {task="nginx-xmpp-connect-limit", job="shard-{{ $labels.shard }}"} |= "REJECTED_DRY_RUN".
+        A dry-run hit on a websocket is logged when the socket closes, so it can
+        arrive long after the connect.
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=shard_xmpp_connect_limited
   - alert: HAProxy_LB_Backend_Timeouts_Elevated
     expr: oci_lbaas_backend_timeouts{lb_name=~".*haproxy.*"} > 5
     for: 5m

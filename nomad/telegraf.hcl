@@ -621,7 +621,8 @@ EOF
     "vector_buffer_received_events_total",
     "vector_buffer_sent_events_total",
     "vector_internal_metrics_cardinality*",
-    "jicofo_log_lines_total"
+    "jicofo_log_lines_total",
+    "nginx_xmpp_connect_limited_total"
   ]
   # the scrape url embeds the alloc's dynamic port, which would mint a fresh
   # series set on every vector restart
