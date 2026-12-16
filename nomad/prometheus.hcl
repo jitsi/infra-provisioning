@@ -1044,14 +1044,13 @@ groups:
         for the rejected *.invalid config and run 'haproxy -c -f <file>' against it
         to see the fatal error. If the config passed validation but haproxy did not
         load it, 'journalctl -u haproxy' shows "Loading failure!" and the reason.
-        This alert clears after about 5 minutes, but haproxy stays on the old config
+        A failed load balancer drain also fires this alert: haproxy-template.log in
+        /var/log/consul-template names the step that failed. This alert clears after about 5 minutes, but haproxy stays on the old config
         until a retry succeeds. The next consul change that alters the rendered config
         retries on its own.
-        A failure that persists, such as a port conflict or a missing certificate,
-        fails on every retry: fix the cause first. To retry at once on the host, run
-        'sudo cp /etc/haproxy/haproxy.cfg /tmp/haproxy.cfg.test && sudo service consul-template reload',
-        or, to reload every haproxy in the environment, run the reconfigure-haproxy
-        Jenkins job.
+        A failure that persists, such as a port already in use, fails on every retry:
+        fix the cause first. To retry at once, run this on the host:
+        'sudo cp /etc/haproxy/haproxy.cfg /tmp/haproxy.cfg.test && sudo service consul-template reload'.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=haproxy_reconfig_failed
   - alert: HAProxy_Server_Held_Out
@@ -1068,7 +1067,8 @@ groups:
         reloads and restarts. If nobody set it on purpose, clear it.
         On a release-* backend the shard itself reports this state in its agent reply,
         so a socat command is undone at the next reply: set the shard to ready with the
-        reconfigure-shard-states Jenkins job (SHARDS_READY). On any other backend,
+        reconfigure-shard-states Jenkins job. The server name there is <release>-<shard>
+        or <release>-fallback-<shard>: give SHARDS_READY only the <shard> part. On any other backend,
         run: echo "set server {{ $labels.proxy }}/{{ $labels.server }} state ready"
         | sudo socat /run/haproxy/admin.sock stdio
       dashboard_url: ${var.grafana_url}
