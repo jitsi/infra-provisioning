@@ -1045,6 +1045,29 @@ groups:
         to see the fatal error.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=haproxy_reconfig_failed
+  # the tenant_rate_limited backend exists only where haproxy_tenant_connect_rate_limit_enforce
+  # is true, so in shadow mode this has no series and cannot fire
+  - alert: HAProxy_Tenant_Rate_Limited
+    expr: sum by (host) (increase(haproxy_backend_requests_denied_total{proxy="tenant_rate_limited"}[5m])) > 0
+    for: 0m
+    labels:
+      service: jitsi
+      severity: warn
+    annotations:
+      summary: haproxy {{ $labels.host }} in ${var.dc} is rejecting XMPP connects from a tenant
+      description: >-
+        haproxy {{ $labels.host }} in ${var.dc} answered {{ $value | printf "%.0f" }}
+        XMPP connect attempts with 429 in the last 5 minutes, because one or more
+        tenants went over the per-tenant connect cap. Those users see a disconnect
+        and must join again. Find the tenant in Loki with
+        {task="haproxy"} |= "rl_hit=1" (the tenant= and ws_rate= or resume_rate=
+        fields), or on the host with
+        echo "show table tenant_connect_rates" | sudo socat stdio /run/haproxy/admin.sock
+        (gpc0 counts the hits). A tenant burst like this is the case the cap exists for.
+        If the tenant has a real need for the rate, raise haproxy_tenant_connect_rate_10s
+        for the site.
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=haproxy_tenant_rate_limited
   - alert: HAProxy_LB_Bandwidth_High
     expr: oci_lbaas_peak_bandwidth{lb_name=~".*haproxy.*"} > 2400
     for: 2m
