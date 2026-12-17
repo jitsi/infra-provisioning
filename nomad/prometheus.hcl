@@ -1132,8 +1132,6 @@ groups:
         one unhealthy shard can alert from several datacenters at once.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=shard_http_5xx
-  # vector drops a counter that sees no new line for 60-120s, so increase() misses a
-  # short burst; a series that exists at all in the window means a rejection
   - alert: Shard_XMPP_Connect_Limited
     expr: max by (shard) (max_over_time(nginx_xmpp_connect_limited_total{result="REJECTED"}[5m])) > 0
     labels:
