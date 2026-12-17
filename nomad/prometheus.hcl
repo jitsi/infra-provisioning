@@ -1045,8 +1045,6 @@ groups:
         to see the fatal error.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=haproxy_reconfig_failed
-  # the tenant_rate_limited backend exists only where haproxy_tenant_connect_rate_limit_enforce
-  # is true, so in shadow mode this has no series and cannot fire
   - alert: HAProxy_Tenant_Rate_Limited
     expr: sum by (host) (increase(haproxy_backend_requests_denied_total{proxy="tenant_rate_limited"}[5m])) > 0
     labels:
