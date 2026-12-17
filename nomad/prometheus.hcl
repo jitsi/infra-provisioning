@@ -1155,6 +1155,7 @@ groups:
       alert_url: https://${var.prometheus_hostname}/alerts?search=shard_xmpp_connect_limited
   - alert: Shard_XMPP_Connect_Limited_Dry_Run
     expr: max by (shard) (max_over_time(nginx_xmpp_connect_limited_total{result="REJECTED_DRY_RUN"}[5m])) > 0
+    keep_firing_for: 1h
     labels:
       service: jitsi
       severity: smoke
@@ -1162,7 +1163,7 @@ groups:
       summary: shard {{ $labels.shard }} in ${var.dc} would reject XMPP connections if the cap enforced
       description: >-
         nginx on shard {{ $labels.shard }} in ${var.dc} logged XMPP websocket connects
-        over the per-shard cap in the last 5 minutes. The counter shows
+        over the per-shard cap in the last hour. The counter shows
         {{ $value | printf "%.0f" }} hits since it started. The cap is in dry run, so
         nginx let them through. With enforcement on, those users would get a 429 and
         must join again. Check the zone and the tenant in Loki with
