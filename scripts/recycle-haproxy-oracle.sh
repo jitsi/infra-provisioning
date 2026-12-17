@@ -4,11 +4,12 @@
 # replace haproxies in an Oracle environment with fresh instances via scaling up
 # the instance pool, reconfiguring to allow a remesh, then scaling back down
 #
-# Every pool in the environment is doubled in one step, so the scale up first
-# checks that OCI has the host capacity for all of them (pool.py check_capacity)
-# and resizes none if any is short. A region with no capacity would otherwise
-# leave the other regions doubled, with new haproxies in service, for as long
-# as the shortage lasts. The waits on the pools time out for the same reason.
+# Every haproxy pool in the environment is doubled in one step, so the scale up
+# first checks that each of them is RUNNING at its full size and that OCI has
+# the host capacity for all of them (pool.py check_capacity), and resizes none
+# if any check fails. A region with no capacity would otherwise leave the other
+# regions doubled, with new haproxies in service, for as long as the shortage
+# lasts. The waits on the pools time out for the same reason.
 #   SKIP_CAPACITY_CHECK=true   scale up without the capacity check
 #   CAPACITY_HEADROOM=<n>      spare instances of capacity each pool needs (default 2)
 #   POOL_WAIT_TIMEOUT=<min>    minutes to wait for the pools to resize (default 20)

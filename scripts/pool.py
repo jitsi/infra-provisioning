@@ -173,13 +173,12 @@ def list_instance_pools(ctx: click.Context):
 
 def pools_not_ready(ctx: click.Context):
     '''
-    reload the pools and describe each one that is not ready: not RUNNING, or
-    RUNNING with fewer running instances than its size
+    describe each selected pool that is not ready, as of the last load: not
+    RUNNING, or RUNNING with fewer running instances than its size
 
     The instance count is checked as well as the state so that the answer does
     not depend on which state OCI reports for a pool that cannot launch.
     '''
-    load_instance_pools(ctx)
     waiting = list(ctx.obj['POOLS_NOT_RUNNING'])
     for region in ctx.obj['POOLS'].keys():
         for pool in ctx.obj['POOLS'][region]:
@@ -188,6 +187,26 @@ def pools_not_ready(ctx: click.Context):
             if running < size:
                 waiting.append(f"{pool['instance_pool'].display_name} has {running} of {size} instances running")
     return waiting
+
+def ready_to_double(ctx: click.Context) -> bool:
+    '''
+    whether doubling can start from the state the pools were loaded in: the
+    filters select at least one pool, and every selected pool is RUNNING with
+    all of its instances running; prints what is wrong and returns False if not
+
+    A pool that is not RUNNING is not loaded, so a double would skip it and
+    resize the others. A pool below its size needs more new instances than its
+    size to double, which is all the capacity check counts, and the wait after
+    the resize would time out on it.
+    '''
+    problems = pools_not_ready(ctx)
+    if not problems and not any(ctx.obj['POOLS'].values()):
+        problems = ['the ROLE / INSTANCE_POOL_ID / ORACLE_REGIONS filters select no active instance pool']
+    if problems:
+        click.echo("## ERROR: the instance pools are not in a state to double from:")
+        for problem in problems:
+            click.echo(f"##   {problem}")
+    return not problems
 
 def wait_for_running_pools(ctx: click.Context) -> bool:
     '''
@@ -201,6 +220,7 @@ def wait_for_running_pools(ctx: click.Context) -> bool:
     click.echo(f"## waiting up to {timeout_minutes:g} minutes for all pools to be running...")
     deadline = time.monotonic() + 60 * timeout_minutes
     while True:
+        load_instance_pools(ctx)
         waiting = pools_not_ready(ctx)
         if not waiting:
             click.echo("## all instance pools are now RUNNING at full size")
@@ -436,13 +456,14 @@ def inventory_cmd(ctx: click.Context):
 def check_capacity_cmd(ctx: click.Context, headroom: int):
     '''
     check that OCI has the host capacity to double the instance pools of a
-    specified role; changes nothing, exits 1 if any pool is short
+    specified role; changes nothing, exits 1 if any pool is short, cannot be
+    checked, or is not RUNNING at its full size, or if no pool is selected
     '''
     ctx.obj['CAPACITY_HEADROOM'] = headroom
     if not ctx.obj['FILTER']['ROLE'] and not ctx.obj['FILTER']['POOL']:
         click.echo("## must set ROLE or POOL for capacity checks")
         sys.exit(1)
-    if not check_capacity(ctx):
+    if not ready_to_double(ctx) or not check_capacity(ctx):
         sys.exit(1)
 
 @cli.command('double', short_help='scale up existing instance pools to double')
@@ -458,9 +479,10 @@ def double_cmd(ctx: click.Context, wait: bool, wait_timeout: float, skip_capacit
     '''
     double the size of existing instance pools of a specified role
 
-    Checks first that OCI has the host capacity for every pool, and resizes
-    none of them if any is short: pools doubled in some regions and stuck
-    waiting for capacity in others is the state this is here to prevent.
+    Checks first that every selected pool is RUNNING at its full size and
+    that OCI has the host capacity for every pool, and resizes none of them
+    if any check fails: pools doubled in some regions and skipped, or stuck
+    waiting for capacity, in others is the state this is here to prevent.
     '''
     ctx.obj['WAIT'] = wait
     ctx.obj['WAIT_TIMEOUT'] = wait_timeout
@@ -470,6 +492,9 @@ def double_cmd(ctx: click.Context, wait: bool, wait_timeout: float, skip_capacit
         sys.exit(1)
     if ctx.obj['INACTIVE']:
         click.echo("## double can only be carried out against active pools")
+        sys.exit(1)
+    if not ready_to_double(ctx):
+        click.echo("## no pool was resized; read the pool inventory, and run this again when every pool is RUNNING at its full size")
         sys.exit(1)
     if skip_capacity_check:
         click.echo("## SKIP_CAPACITY_CHECK is set, doubling without checking host capacity")
