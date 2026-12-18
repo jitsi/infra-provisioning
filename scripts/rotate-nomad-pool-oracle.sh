@@ -140,7 +140,7 @@ else
     fi
   fi
 
-  DETACHABLE_IPS=$(ENVIRONMENT=$ENVIRONMENT MINIMUM_POOL_SIZE=2 ROLE=nomad-pool INSTANCE_POOL_ID=$INSTANCE_POOL_ID ORACLE_REGIONS=$ORACLE_REGION $LOCAL_PATH/pool.py halve --onlyip)
+  DETACHABLE_IPS=$(ENVIRONMENT=$ENVIRONMENT MINIMUM_POOL_SIZE=2 ROLE=nomad-pool INSTANCE_POOL_ID=$INSTANCE_POOL_ID ORACLE_REGIONS=$ORACLE_REGION $LOCAL_PATH/pool.py halve --onlyip | grep -Ewo '([0-9]{1,3}\.){3}[0-9]{1,3}' | paste -sd' ' -)
   if [ -z "$DETACHABLE_IPS" ]; then
     echo "## ERROR: No IPs found to detach, something went wrong..."
     exit 226

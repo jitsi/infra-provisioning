@@ -99,14 +99,14 @@ def get_pool_role(pool):
 
 def filter_pools(ctx: click.Context, region, pool):
     if 'jitsi' not in pool.defined_tags:
-        click.echo(f"## WARN: skipped loading a pool missing the jitsi tag namespace: {region} {pool.display_name}")
+        click.echo(f"## WARN: skipped loading a pool missing the jitsi tag namespace: {region} {pool.display_name}", err=True)
         return False
     if 'Name' not in pool.defined_tags['jitsi']:
-        click.echo(f"## WARN: skipped loading a pool missing the jitsi.Name tag: {region} {pool.display_name}")
+        click.echo(f"## WARN: skipped loading a pool missing the jitsi.Name tag: {region} {pool.display_name}", err=True)
         return False
     pool_role = get_pool_role(pool)
     if not pool_role:
-        click.echo(f"## WARN: skipped loading a pool missing jitsi.role and jitsi.shard-role tags: {region} {pool.display_name}")
+        click.echo(f"## WARN: skipped loading a pool missing jitsi.role and jitsi.shard-role tags: {region} {pool.display_name}", err=True)
         return False
     if ctx.obj['FILTER']['ROLE'] and ctx.obj['FILTER']['ROLE'] != pool_role:
         return False
