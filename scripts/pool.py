@@ -37,7 +37,7 @@ def init_click_context(ctx: click.Context, environment: str, role: str, pool: st
     ctx.obj['DEBUG'] = debug
 
     if ctx.obj['DEBUG']:
-        click.echo("## DEBUG: create an oracle ComputeManagementClient for each region in OCI")
+        click.echo("## DEBUG: create an oracle ComputeManagementClient for each region in OCI", err=True)
     oci_config = oci.config.from_file()
     ctx.obj['OCI_CONFIG'] = oci_config
 
@@ -54,7 +54,7 @@ def init_click_context(ctx: click.Context, environment: str, role: str, pool: st
         ctx.obj['OCI_MGMT'][region] = compute_management_client
 
     if ctx.obj['DEBUG']:
-        click.echo("## DEBUG: create a retry strategy for oracle calls to prevent fails during SCALING")
+        click.echo("## DEBUG: create a retry strategy for oracle calls to prevent fails during SCALING", err=True)
     checker_container=oci.retry.retry_checkers.RetryCheckerContainer(checkers=[oci.retry.retry_checkers.TimeoutConnectionAndServiceErrorRetryChecker()])
     ctx.obj['RETRY_STRATEGY'] = oci.retry.retry.ExponentialBackOffWithDecorrelatedJitterRetryStrategy(
         base_sleep_time_seconds=20,
@@ -75,14 +75,14 @@ def pool_selected(ctx: click.Context, pool):
 def check_pool_state(ctx: click.Context, pool):
     if pool.lifecycle_state not in ('RUNNING', 'SCALING') and not ctx.obj['INACTIVE']:
         if ctx.obj['DEBUG']:
-            click.echo(f"## DEBUG: skipped loading an inactive instance pool: {pool.display_name} {pool.lifecycle_state}")
+            click.echo(f"## DEBUG: skipped loading an inactive instance pool: {pool.display_name} {pool.lifecycle_state}", err=True)
         return False
     if pool.lifecycle_state != 'RUNNING':
         # a pool of another role that happens to be scaling must not hold up,
         # or time out, a wait on the pools this run is working on
         if pool_selected(ctx, pool):
             if ctx.obj['DEBUG']:
-                click.echo(f"## DEBUG: flagged ALL_POOLS_RUNNING as false")
+                click.echo(f"## DEBUG: flagged ALL_POOLS_RUNNING as false", err=True)
             ctx.obj['ALL_POOLS_RUNNING'] = False
             ctx.obj['POOLS_NOT_RUNNING'].append(f"{pool.display_name} is {pool.lifecycle_state}")
         return False
@@ -131,11 +131,11 @@ def load_instance_pools(ctx: click.Context):
             region_pools = compute_management_client.list_instance_pools(env_compartment.id).data
         for pool in region_pools:
             if ctx.obj['DEBUG']:
-                click.echo(f"## DEBUG: {region} loading pool:")
-                pprint.pprint(pool)
+                click.echo(f"## DEBUG: {region} loading pool:", err=True)
+                pprint.pprint(pool, stream=sys.stderr)
             if check_pool_state(ctx, pool) and (skip_filter_pools or filter_pools(ctx, region, pool)):
                 if ctx.obj['DEBUG']:
-                    click.echo(f"## DEBUG: pool {pool.id} passed checks and filters and added to list for region {region}")
+                    click.echo(f"## DEBUG: pool {pool.id} passed checks and filters and added to list for region {region}", err=True)
                 # get_instance_pool contains more data than list_instance_pools
                 actual_pool = compute_management_client.get_instance_pool(pool.id).data
                 pool_instances = compute_management_client \
@@ -316,7 +316,7 @@ def double_instance_pools(ctx: click.Context):
                 retry_strategy=ctx.obj['RETRY_STRATEGY'],
             )
             if ctx.obj['DEBUG']:
-                click.echo(f"## DEBUG: updated pool info: {updated_pool.data}")
+                click.echo(f"## DEBUG: updated pool info: {updated_pool.data}", err=True)
     if ctx.obj['WAIT']:
         return wait_for_running_pools(ctx)
     return True
@@ -325,7 +325,7 @@ def halve_pool_instances_in_region(ctx: click.Context, region: str) -> Tuple[str
     '''halve the size of instance pools in a region'''
     if len(ctx.obj['POOLS'][region]) < 1:
         if ctx.obj['DEBUG'] and not ctx.obj['IP_ONLY']:
-            click.echo(f"## DEBUG: skipping scale down in {region} (no instance pools)")
+            click.echo(f"## DEBUG: skipping scale down in {region} (no instance pools)", err=True)
     compute_management_client = ctx.obj['OCI_MGMT'][region]
     for pool in ctx.obj['POOLS'][region]:
         pool_name = pool['instance_pool'].defined_tags['jitsi']['Name']
@@ -333,7 +333,7 @@ def halve_pool_instances_in_region(ctx: click.Context, region: str) -> Tuple[str
         if len(running_instances) <= int(ctx.obj['MINIMUM_POOL_SIZE']):
             if not ctx.obj['IP_ONLY'] or ctx.obj['DEBUG']:
                 click.echo(f"## skipped halving pool in {region}: {pool_name} (pool has {len(running_instances)} " +
-                           f"running instances and minimum size is {int(ctx.obj['MINIMUM_POOL_SIZE'])})")
+                           f"running instances and minimum size is {int(ctx.obj['MINIMUM_POOL_SIZE'])})", err=ctx.obj['IP_ONLY'])
             continue
         floor_half_running = len(running_instances)//2 
         max_detachable = len(running_instances) - int(ctx.obj['MINIMUM_POOL_SIZE'])
@@ -367,7 +367,7 @@ def halve_pool_instances_in_region(ctx: click.Context, region: str) -> Tuple[str
 def halve_instance_pools(ctx: click.Context):
     '''halve the size of all instance pools in the context by detaching/deleting the oldest instances'''
     if not ctx.obj['IP_ONLY'] or ctx.obj['DEBUG']:
-        click.echo(f"## pool.py: halving instance pools for role {ctx.obj['FILTER']['ROLE']} in {ctx.obj['ENVIRONMENT']}")
+        click.echo(f"## pool.py: halving instance pools for role {ctx.obj['FILTER']['ROLE']} in {ctx.obj['ENVIRONMENT']}", err=ctx.obj['IP_ONLY'])
     regions = ctx.obj['POOLS'].keys()
     all_detached = True
     with ThreadPoolExecutor(max_workers=len(regions)) as executor:
@@ -375,11 +375,11 @@ def halve_instance_pools(ctx: click.Context):
         for future in concurrent.futures.as_completed(future_results):
             data = future.result()
             if ctx.obj['DEBUG']:
-                click.echo(f"## DEBUG: half_pool_instances_in_region result: {data}")
+                click.echo(f"## DEBUG: half_pool_instances_in_region result: {data}", err=True)
             if not data[1]:
                 all_detached = False
                 if not ctx.obj['IP_ONLY'] or ctx.obj['DEBUG']:
-                    click.echo(f"## failed halve_instance_pools for at least one pool in region: {data[0]}")
+                    click.echo(f"## failed halve_instance_pools for at least one pool in region: {data[0]}", err=ctx.obj['IP_ONLY'])
     all_running = True
     if ctx.obj['WAIT']:
         all_running = wait_for_running_pools(ctx)
@@ -436,11 +436,11 @@ def wait_for_lb_health(ctx: click.Context):
 def cli(ctx: click.Context, environment: str, role: str, pool: str, oracle_regions: str, inactive: bool, debug: bool):
     '''interact with jitsi oci instance pools'''
     if debug:
-        click.echo("# starting pool.py")
-        click.echo("## DEBUG: init context")
+        click.echo("# starting pool.py", err=True)
+        click.echo("## DEBUG: init context", err=True)
     init_click_context(ctx, environment, role, pool, oracle_regions, inactive, debug)
     if ctx.obj['DEBUG']:
-        click.echo("## DEBUG: loading instance pools")
+        click.echo("## DEBUG: loading instance pools", err=True)
     load_instance_pools(ctx)
 
 @cli.command('inventory', short_help='list all instance pools')
@@ -461,7 +461,7 @@ def check_capacity_cmd(ctx: click.Context, headroom: int):
     '''
     ctx.obj['CAPACITY_HEADROOM'] = headroom
     if not ctx.obj['FILTER']['ROLE'] and not ctx.obj['FILTER']['POOL']:
-        click.echo("## must set ROLE or POOL for capacity checks")
+        click.echo("## must set ROLE or POOL for capacity checks", err=True)
         sys.exit(1)
     if not ready_to_double(ctx) or not check_capacity(ctx):
         sys.exit(1)
@@ -488,10 +488,10 @@ def double_cmd(ctx: click.Context, wait: bool, wait_timeout: float, skip_capacit
     ctx.obj['WAIT_TIMEOUT'] = wait_timeout
     ctx.obj['CAPACITY_HEADROOM'] = headroom
     if not ctx.obj['FILTER']['ROLE'] and not ctx.obj['FILTER']['POOL']:
-        click.echo("## must set ROLE or POOL for scaling operations")
+        click.echo("## must set ROLE or POOL for scaling operations", err=True)
         sys.exit(1)
     if ctx.obj['INACTIVE']:
-        click.echo("## double can only be carried out against active pools")
+        click.echo("## double can only be carried out against active pools", err=True)
         sys.exit(1)
     if not ready_to_double(ctx):
         click.echo("## no pool was resized; read the pool inventory, and run this again when every pool is RUNNING at its full size")
@@ -520,10 +520,10 @@ def halve_cmd(ctx: click.Context, minimum: int, onlyip: bool, wait: bool, wait_t
     ctx.obj['IP_ONLY'] = onlyip
     ctx.obj['IP_HITLIST'] = []
     if not ctx.obj['FILTER']['ROLE'] and not ctx.obj['FILTER']['POOL']:
-        click.echo("## must set ROLE or POOL for scaling operations")
+        click.echo("## must set ROLE or POOL for scaling operations", err=True)
         sys.exit(1)
     if ctx.obj['INACTIVE']:
-        click.echo("## halve can only be carried out against active pools")
+        click.echo("## halve can only be carried out against active pools", err=True)
         sys.exit(1)
     if not halve_instance_pools(ctx):
         sys.exit(1)
@@ -535,7 +535,7 @@ def lb_health_cmd(ctx: click.Context, timeout: int):
     '''check and wait until all load balancers associated with the filters are healthy'''
     ctx.obj['HEALTH_TIMEOUT'] = timeout
     if not ctx.obj['FILTER']['ROLE']:
-        click.echo("## must set ROLE for health check operations")
+        click.echo("## must set ROLE for health check operations", err=True)
         sys.exit(1)
 
     wait_for_lb_health(ctx)

@@ -63,7 +63,7 @@ if args.region and args.region in oracle_regions():
 
 
 if not args.environment:
-    print("No environment provided, exiting...")
+    warning("No environment provided, exiting...")
     exit(1)
 
 
@@ -237,7 +237,7 @@ elif args.delete:
 elif args.versions:
     #find all shards in the environment
     if not args.environment:
-        print("No environment provided, exiting...")
+        warning("No environment provided, exiting...")
         exit(1)
     else:
         signal_images = set()
@@ -265,7 +265,7 @@ elif args.versions:
 elif args.list:
     #find all shards in the environment
     if not args.environment:
-        print("No environment provided, exiting...")
+        warning("No environment provided, exiting...")
         exit(1)
     else:
         output_shards = []
@@ -340,7 +340,7 @@ elif args.list:
             print(delim.join(output_shards));
         else:
             if not args.batch:
-                print("No shards found.")
+                warning("No shards found.")
             if args.inverse:
                 exit(0)
             else:

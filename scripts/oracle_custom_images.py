@@ -225,7 +225,7 @@ if args.clean:
 elif args.get_shape_compatibility:
     shapes=['VM.Standard.E3.Flex', 'VM.Standard.E4.Flex', 'VM.Standard.E5.Flex', 'VM.Standard.E6.Flex', 'VM.GPU.A10.1','VM.GPU.A10.2', 'VM.GPU2.1']
     if not args.image_id:
-        print("No image_id provided, exiting...")
+        print("No image_id provided, exiting...", file=sys.stderr)
         exit(2)
     else:
         found_image = get_oracle_image_by_id(args.image_id, args.region)
@@ -240,7 +240,7 @@ elif args.add_shape_compatibility:
         'aarch64': ['VM.Standard.A1.Flex','VM.Standard.A2.Flex']
     }
     if not args.image_id:
-        print("No image_id provided, exiting...")
+        print("No image_id provided, exiting...", file=sys.stderr)
         exit(2)
     else:
         found_image = get_oracle_image_by_id(args.image_id, args.region)
@@ -258,7 +258,7 @@ elif args.add_shape_compatibility:
 
 elif args.tag_production:
     if not args.image_id:
-        print("No image_id provided, exiting...")
+        print("No image_id provided, exiting...", file=sys.stderr)
         exit(2)
     else:
         found_image = get_oracle_image_by_id(args.image_id, args.region)
@@ -267,7 +267,7 @@ elif args.tag_production:
 
 elif args.update_version_tags:
     if not args.image_id:
-        print("No image_id provided, exiting...")
+        print("No image_id provided, exiting...", file=sys.stderr)
         exit(2)
 
     found_image = get_oracle_image_by_id(args.image_id, args.region)
@@ -331,7 +331,7 @@ elif args.update_version_tags:
 
 elif args.get_image_details_by_id:
     if not args.image_id:
-        print("No image_id provided, exiting...")
+        print("No image_id provided, exiting...", file=sys.stderr)
         exit(2)
 
     found_image = get_oracle_image_by_id(args.image_id, args.region)

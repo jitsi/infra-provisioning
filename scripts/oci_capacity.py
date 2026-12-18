@@ -23,11 +23,11 @@ def init_click_context(ctx: click.Context, environment: str, debug: bool):
     ctx.obj['DEBUG'] = debug
 
     if ctx.obj['DEBUG']:
-        click.echo("## DEBUG: init oracle config")
+        click.echo("## DEBUG: init oracle config", err=True)
     oci_config = oci.config.from_file()
 
     if ctx.obj['DEBUG']:
-        click.echo("## DEBUG: create a retry strategy for oracle calls")
+        click.echo("## DEBUG: create a retry strategy for oracle calls", err=True)
     checker_container=oci.retry.retry_checkers.RetryCheckerContainer(checkers=[oci.retry.retry_checkers.TimeoutConnectionAndServiceErrorRetryChecker()])
     ctx.obj['RETRY_STRATEGY'] = oci.retry.retry.ExponentialBackOffWithDecorrelatedJitterRetryStrategy(
         base_sleep_time_seconds=20,
@@ -36,7 +36,7 @@ def init_click_context(ctx: click.Context, environment: str, debug: bool):
         checker_container=checker_container)
 
     if ctx.obj['DEBUG']:
-        click.echo("## create an oracle IdentityClient")
+        click.echo("## create an oracle IdentityClient", err=True)
     ctx.obj['COMPARTMENT'] = hcvlib.get_oracle_compartment_by_environment(ctx.obj['ENVIRONMENT'])
     for region in hcvlib.oracle_regions_by_environment(ctx.obj['ENVIRONMENT']):
       id_client = oci.identity.IdentityClient(oci_config)
@@ -44,7 +44,7 @@ def init_click_context(ctx: click.Context, environment: str, debug: bool):
       ctx.obj['OCI_ID_CLIENT'][region] = id_client
 
     if ctx.obj['DEBUG']:
-        click.echo("## DEBUG: create an oracle ComputeClient for each region in OCI")
+        click.echo("## DEBUG: create an oracle ComputeClient for each region in OCI", err=True)
     for region in hcvlib.oracle_regions_by_environment(ctx.obj['ENVIRONMENT']):
         cc_client = oci.core.ComputeClient(oci_config)
         cc_client.base_client.set_region(region)
@@ -53,7 +53,7 @@ def init_click_context(ctx: click.Context, environment: str, debug: bool):
 def load_availability_domains(ctx: click.Context):
     '''load ADs to 'OCI_ADS' '''
     if ctx.obj['DEBUG']:
-        click.echo("## DEBUG: entering load_ads")
+        click.echo("## DEBUG: entering load_ads", err=True)
     ctx.obj['OCI_ADS'] = {}
 
     for region in ctx.obj['OCI_ID_CLIENT'].keys():
@@ -65,7 +65,7 @@ def print_availability_domains(ctx: click.Context):
     '''pretty print summary info for availability domains'''
 
     if ctx.obj['DEBUG']:
-        click.echo("## DEBUG: entering print_ads")
+        click.echo("## DEBUG: entering print_ads", err=True)
 
     for region in ctx.obj['OCI_ADS'].keys():
         if len(ctx.obj['OCI_ADS'][region]) < 1:
@@ -199,8 +199,8 @@ def assign_fault_domains(capacity, placement_ads, current=None):
 def cli(ctx: click.Context, environment: str, debug: bool):
     '''helper tool to interact with oci compute client'''
     if debug:
-        click.echo("# starting oci_capacity.py")
-        click.echo("## DEBUG: init context")
+        click.echo("# starting oci_capacity.py", err=True)
+        click.echo("## DEBUG: init context", err=True)
     init_click_context(ctx, environment, debug)
 
 @cli.command('list_availability_domains', short_help='list availability domains')
@@ -208,7 +208,7 @@ def cli(ctx: click.Context, environment: str, debug: bool):
 def list_ads_cmd(ctx: click.Context):
     '''list availability domains'''
     if ctx.obj['DEBUG']:
-        click.echo("## DEBUG: loading availability domains")
+        click.echo("## DEBUG: loading availability domains", err=True)
 
     load_availability_domains(ctx)
     print_availability_domains(ctx)
