@@ -28,7 +28,7 @@ pycparser
 PyNaCl
 python-dateutil
 PyYAML
-requests
+requests>=2.32.4,<3
 retry
 rsa
 s3transfer
