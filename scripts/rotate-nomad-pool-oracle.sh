@@ -99,6 +99,13 @@ else
   # next scale up by 2X
   echo -e "\n## rotate-nomad-poool-oracle: double the size of nomad pool"
   ENVIRONMENT=$ENVIRONMENT ROLE=nomad-pool INSTANCE_POOL_ID=$INSTANCE_POOL_ID ORACLE_REGIONS=$ORACLE_REGION $LOCAL_PATH/pool.py double --wait
+  if [ $? -gt 0 ]; then
+    # pool.py checks OCI host capacity before it resizes the pool, and gives up
+    # waiting for the new instances after POOL_WAIT_TIMEOUT minutes. Either way
+    # the new instances are not all there, so no old one may be detached.
+    echo "## ERROR: the nomad pool did not double, see the pool.py lines above. Exiting before any instance is detached."
+    exit 227
+  fi
 
   # wait for load balancer to see new instances go healthy
   if [ ! -z "$LOAD_BALANCER_ID" ]; then
@@ -243,5 +250,9 @@ else
   # scale down the old instances
   echo -e "\n## rotate-nomad-poool-oracle: halve the size of nomad instance pool"
   ENVIRONMENT=$ENVIRONMENT MINIMUM_POOL_SIZE=2 ROLE=nomad-pool INSTANCE_POOL_ID=$INSTANCE_POOL_ID ORACLE_REGIONS=$ORACLE_REGION $LOCAL_PATH/pool.py halve --wait
+  if [ $? -gt 0 ]; then
+    echo "## ERROR: the nomad pool did not settle after the scale down, see the pool.py lines above"
+    exit 228
+  fi
 
 fi

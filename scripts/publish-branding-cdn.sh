@@ -88,7 +88,7 @@ DEB_PATH="./publish_branding_cdn/$BRANDING_COMPLETE_VERSION"
 
 pushd $DEB_PATH
 
-curl -O $DEB_URL
+curl -fsS --retry 5 --retry-delay 10 --retry-all-errors -O $DEB_URL
 
 dpkg -x $DEB_FILENAME .
 
