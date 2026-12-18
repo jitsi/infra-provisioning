@@ -48,5 +48,15 @@ SKIP_BUILD_CACHE=${HAPROXY_IGNORE_CACHE-"false"}
 # set HAPROXY_CACHE and build cache if needed
 SKIP_BUILD_CACHE=$SKIP_BUILD_CACHE CACHE_TTL=$CACHE_TTL . $LOCAL_PATH/haproxy-buildcache.sh
 
+if [[ "$CLOUD_PROVIDER" == "oracle" ]]; then
+  echo "## tag_haproxy: waiting for each haproxy's instance metadata to show git_branch $GIT_BRANCH"
+  ansible all -i "$HAPROXY_CACHE" -f 20 -e "ansible_ssh_user=$ANSIBLE_SSH_USER" \
+    -m ansible.builtin.script -a "$LOCAL_PATH/wait-metadata-git-branch.sh $GIT_BRANCH"
+  if [ $? -ne 0 ]; then
+    echo "## tag_haproxy ERROR: instance metadata does not show git_branch $GIT_BRANCH on every haproxy, a reconfigure now would use the old branch"
+    exit 1
+  fi
+fi
+
 ansible-playbook  -i "$HAPROXY_CACHE" ansible/clear-cloud-cache.yml -e "ansible_ssh_user=$ANSIBLE_SSH_USER"
 cd -
