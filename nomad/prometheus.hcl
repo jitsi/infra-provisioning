@@ -1042,9 +1042,37 @@ groups:
         bug or bad service metadata in consul), leaving haproxy running on a stale
         config while shards come and go. Check /var/log/consul-template on the host
         for the rejected *.invalid config and run 'haproxy -c -f <file>' against it
-        to see the fatal error.
+        to see the fatal error. If the config passed validation but haproxy did not
+        load it, 'journalctl -u haproxy' shows "Loading failure!" and the reason.
+        A failed load balancer drain also fires this alert: haproxy-template.log in
+        /var/log/consul-template names the step that failed. This alert clears after about 5 minutes, but haproxy stays on the old config
+        until a retry succeeds. The next consul change that alters the rendered config
+        retries on its own.
+        A failure that persists, such as a port already in use, fails on every retry:
+        fix the cause first. To retry at once, run this on the host:
+        'sudo cp /etc/haproxy/haproxy.cfg /tmp/haproxy.cfg.test && sudo service consul-template reload'.
       dashboard_url: ${var.grafana_url}
       alert_url: https://${var.prometheus_hostname}/alerts?search=haproxy_reconfig_failed
+  - alert: HAProxy_Server_Held_Out
+    expr: max by (host, proxy, server, state) (haproxy_server_status{state="MAINT"} or haproxy_server_status{state="DRAIN", proxy!~"release-.*"}) == 1
+    for: 1h
+    labels:
+      service: jitsi
+      severity: warn
+    annotations:
+      summary: haproxy server {{ $labels.server }} is in {{ $labels.state }} on {{ $labels.host }} in ${var.dc}
+      description: >-
+        Server {{ $labels.server }} in backend {{ $labels.proxy }} on {{ $labels.host }}
+        has been in {{ $labels.state }} for 1 hour. Haproxy keeps this state across
+        reloads and restarts. If nobody set it on purpose, clear it.
+        On a release-* backend the shard itself reports this state in its agent reply,
+        so a socat command is undone at the next reply: set the shard to ready with the
+        reconfigure-shard-states Jenkins job. The server name there is <release>-<shard>
+        or <release>-fallback-<shard>: give SHARDS_READY only the <shard> part. On any other backend,
+        run: echo "set server {{ $labels.proxy }}/{{ $labels.server }} state ready"
+        | sudo socat /run/haproxy/admin.sock stdio
+      dashboard_url: ${var.grafana_url}
+      alert_url: https://${var.prometheus_hostname}/alerts?search=haproxy_server_held_out
   - alert: HAProxy_Tenant_Rate_Limited
     expr: sum by (host) (increase(haproxy_backend_requests_denied_total{proxy="tenant_rate_limited"}[5m])) > 0
     labels:
