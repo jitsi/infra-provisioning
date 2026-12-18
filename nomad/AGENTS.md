@@ -25,6 +25,14 @@ called.
   that flag as `pagerduty_enabled`, which defaults to `false`. Without the flag, the same rule still
   goes to Slack. With the flag, a `severe` rule without `page: true` shows in the Slack pages
   channel as a page candidate, but it does not reach PagerDuty.
+- The `scope` label picks the alertmanager that notifies. `scope: global` sends an alert to the
+  global alertmanager instead of the regional one. `scope: local` marks an infra alert that has
+  to notify from the regional alertmanager even when the region cannot reach the global one, such
+  as the region's own consul and nomad. The plan is to send every alert without `scope: local` to
+  the global alertmanager, so that a fault in many regions notifies once. Until that routing
+  lands, `scope: local` changes nothing. Give every rule with the same `alertname` the same
+  `scope`, because inhibit rules work only inside one alertmanager. Do not mark
+  `Alertmanager_Down` local: the regional alertmanager cannot report its own death.
 - If a rule's metric does not exist in an environment, the rule returns no data and does not fire
   there. So a rule for a service that only some environments run is safe to add for all. The
   exception is `absent(...)`, which fires exactly when the metric is missing, and many built-in
