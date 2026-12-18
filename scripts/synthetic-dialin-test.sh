@@ -95,6 +95,7 @@ function doTest {
   # Absolute - TESTS_DIR is set below, once, regardless of whether tests/ ends up being the CWD
   # npm run is invoked from (see the tests/package.json note there).
   TEST_TO_RUN="$TESTS_DIR/specs/jaas/dial/dialin.spec.ts"
+  TEST_JAAS_TENANT=$(echo "$JAAS_JWT_KID" | cut -f1 -d"/")
 
   if [[ "$TEST_VIA_8x8" == "true" ]]; then
     # Let's create the conference mapper entry for this test
@@ -105,6 +106,8 @@ function doTest {
       --data-raw "{\"url\":\"${ROOM_NAME}\"}"
       JWT_ACCESS_TOKEN=$JITSI_TOKEN
       TEST_TO_RUN="$TESTS_DIR/specs/misc/dialIn.spec.ts"
+      # The spec skips all its tests, and still passes, when JaaS is configured. Without a tenant it is not.
+      TEST_JAAS_TENANT=""
       ADDR="${ADDR}/jitsi"
   fi
 
@@ -115,7 +118,7 @@ function doTest {
     EXPECTATIONS="$EXPECTATIONS_FILE" \
     JWT_PRIVATE_KEY_PATH=$JAAS_SIGNING_KEY_FILE \
     JWT_KID=$JAAS_JWT_KID \
-    JAAS_TENANT=$(echo "$JAAS_JWT_KID" | cut -f1 -d"/") \
+    JAAS_TENANT=$TEST_JAAS_TENANT \
     JWT_ACCESS_TOKEN=$JWT_ACCESS_TOKEN \
     ROOM_NAME_PREFIX="synthetic_" \
     BASE_URL=https://${ADDR}/ \
