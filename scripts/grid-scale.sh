@@ -41,7 +41,9 @@ if [ -z "$GRID_NAME" ]; then
     exit 1
 fi
 
-[ -z "$ORACLE_REGION" ] && ORACLE_REGION="$OCI_LOCAL_REGION"
+# The region of the grid, not of ENVIRONMENT: validate-shards runs this with the environment of the
+# shards it tests, and the OCI_LOCAL_REGION of that site (us-ashburn-1 for meet-jit-si) has no grid,
+# so the build would find no config there and reserve nothing.
 [ -z "$ORACLE_REGION" ] && ORACLE_REGION="us-phoenix-1"
 
 # Grid infrastructure environment (pools always live in torture-test)
