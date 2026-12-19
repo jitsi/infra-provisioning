@@ -4,7 +4,7 @@ def filterEnvVars() {
     def f = [:]
     // filter out env vars that are not needed
     def skipKeys = [
-        'JOB_TYPE', 'JOB_DISPLAY_URL', 'REGIONS', 'ENVIRONMENT', 'VIDEO_INFRA_BRANCH', 'BUILD_ID', 'BUILD_NUMBER', 'BUILD_URL', 'JOB_NAME', 'WORKSPACE', 'JENKINS_HOME', 'JENKINS_URL', 'NODE_NAME', 'NODE_LABELS', 'EXECUTOR_NUMBER',
+        'JOB_TYPE', 'JOB_DISPLAY_URL', 'REGIONS', 'PARALLEL', 'ENVIRONMENT', 'VIDEO_INFRA_BRANCH', 'BUILD_ID', 'BUILD_NUMBER', 'BUILD_URL', 'JOB_NAME', 'WORKSPACE', 'JENKINS_HOME', 'JENKINS_URL', 'NODE_NAME', 'NODE_LABELS', 'EXECUTOR_NUMBER',
         'HUDSON_SERVER_COOKIE','BUILD_TAG','BUILD_DISPLAY_NAME','BUILD_TIMESTAMP','BUILD_CAUSE','GIT_COMMIT','GIT_PREVIOUS_COMMIT','GIT_PREVIOUS_SUCCESSFUL_COMMIT', 'CI','HUDSON_HOME', 'HUDSON_URL', 'JOB_BASE_NAME', 'JENKINS_SERVER_COOKIE','JOB_URL','RUN_DISPLAY_URL','RUN_CHANGES_DISPLAY_URL','RUN_ARTIFACTS_DISPLAY_URL', 'RUN_TESTS_DISPLAY_URL'
     ]
     env.getEnvironment().each { key, value ->
@@ -113,10 +113,7 @@ pipeline {				//indicate the job is written in Declarative Pipeline
                     echo "provision ${env.JOB_TYPE} in environment ${env.ENVIRONMENT}, regions ${env.REGIONS}";
                     def region_list = utils.SplitNomadRegions(env.ENVIRONMENT,env.REGIONS);
                     echo "region list ${region_list}";
-                    def branches = [:]
-                    for (def i = 0; i < region_list.size(); i++) {
-                        def oracle_region = region_list[i]
-                        echo "pipeline branch ${i} for ${oracle_region}";
+                    utils.RunRegionBranches(region_list) { oracle_region, branches ->
                         branches["Build job-${oracle_region}"] = {
                             provisionJob(env.ENVIRONMENT,
                                 oracle_region,
@@ -124,9 +121,6 @@ pipeline {				//indicate the job is written in Declarative Pipeline
                             )
                         }
                     }
-                    // branch out here, run all create shard jobs at once
-                    // only succeed if all branches succeed
-                    parallel branches
                   }
                 }
             }

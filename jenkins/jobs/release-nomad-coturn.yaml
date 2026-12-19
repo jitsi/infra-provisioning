@@ -33,6 +33,7 @@
           description: "SSL certificate name to use, defaults to the environment's site_ssl_certificate (or star.jitsi.net)."
           trim: true
       - infra-repo-params
+      - release-parallel-param
       - governance-params
 
     project-type: pipeline

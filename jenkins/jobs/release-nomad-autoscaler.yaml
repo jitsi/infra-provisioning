@@ -22,6 +22,7 @@
           description: "Clouds to build in, defaults to RELEASE_CLOUDS for environment."
           trim: true
       - infra-repo-params
+      - release-parallel-param
       - governance-params
 
     project-type: pipeline

@@ -29,6 +29,40 @@ echo \$NOMAD_REGIONS"""
     return region_names.split(' ')
 }
 
+// Runs the deploy branches of a release-nomad pipeline. addBranches(target, branches)
+// puts the branches for one region (or cloud) into the map. With the PARALLEL job
+// parameter set to false the targets run one at a time in list order, and the first
+// failure stops the release before the next target starts. Otherwise, and when the
+// job has no PARALLEL parameter, every branch of every target runs at once.
+def RunRegionBranches(targets, addBranches) {
+    def runParallel = (env.PARALLEL == null || env.PARALLEL.toString().toLowerCase() != 'false')
+    if (runParallel) {
+        echo "PARALLEL=true: deploying to ${targets.size()} regions at once: ${targets}"
+        def branches = [:]
+        for (def i = 0; i < targets.size(); i++) {
+            addBranches(targets[i], branches)
+        }
+        parallel branches
+        return
+    }
+
+    echo "PARALLEL=false: deploying to ${targets.size()} regions one at a time, in this order: ${targets}"
+    for (def i = 0; i < targets.size(); i++) {
+        def target = targets[i]
+        echo "=== ${target} (${i + 1} of ${targets.size()}) ==="
+        def branches = [:]
+        addBranches(target, branches)
+        try {
+            parallel branches
+        } catch (err) {
+            def remaining = targets.size() - i - 1
+            echo "=== ${target}: FAILED. Stopping the release; ${remaining} region(s) not started ==="
+            throw err
+        }
+        echo "=== ${target}: done ==="
+    }
+}
+
 def ReplicateImageOracle(image_type) {
     sh(
         script: """#!/bin/bash

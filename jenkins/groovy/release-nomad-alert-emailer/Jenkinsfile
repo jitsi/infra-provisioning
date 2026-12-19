@@ -79,10 +79,7 @@ pipeline {
                     echo "Provision alert-emailer stack in environment ${env.ENVIRONMENT}, regions ${env.REGIONS}";
                     def region_list = utils.SplitNomadRegions(env.ENVIRONMENT,env.REGIONS);
                     echo "regions: ${region_list}";
-                    def branches = [:]
-                    for (def i = 0; i < region_list.size(); i++) {
-                        def oracle_region = region_list[i]
-                        echo "pipeline branch ${i} for ${oracle_region}";
+                    utils.RunRegionBranches(region_list) { oracle_region, branches ->
                         branches["Build alert-emailer-${oracle_region}"] = {
                             provisionJob('provision-nomad-alert-emailer',
                                 env.ENVIRONMENT,
@@ -91,7 +88,6 @@ pipeline {
                             )
                         }
                     }
-                    parallel branches
                   }
                 }
             }

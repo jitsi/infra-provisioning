@@ -28,6 +28,7 @@
           description: "Nomad job type to release, defaults to '{jobtype}' do not change"
           trim: true
       - infra-repo-params
+      - release-parallel-param
       - governance-params
 
     project-type: pipeline

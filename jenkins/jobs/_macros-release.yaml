@@ -1,0 +1,12 @@
+# Shared parameters of the release-nomad-* jobs. Macros only, no jobs; see
+# _macros-governance.yaml for how the macro files are loaded.
+#
+# The pipelines read PARALLEL through RunRegionBranches in jenkins/groovy/Utils.groovy.
+
+- parameter:
+    name: release-parallel-param
+    parameters:
+      - bool:
+          name: PARALLEL
+          default: true
+          description: "Deploy to every region at once. Clear it to deploy one region at a time, in the order of the region list, and stop at the first region that fails."

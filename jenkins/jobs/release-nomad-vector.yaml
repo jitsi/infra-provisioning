@@ -15,6 +15,7 @@
           description: "REGIONS to build in, defaults to NOMAD_REGIONS for the environment."
           trim: true
       - infra-repo-params
+      - release-parallel-param
       - governance-params
 
     project-type: pipeline

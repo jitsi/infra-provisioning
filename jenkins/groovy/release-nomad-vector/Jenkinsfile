@@ -79,10 +79,7 @@ pipeline {				//indicate the job is written in Declarative Pipeline
                     echo "provision vector in environment ${env.ENVIRONMENT}, regions ${env.REGIONS}";
                     def region_list = utils.SplitNomadRegions(env.ENVIRONMENT,env.REGIONS);
                     echo "region list ${region_list}";
-                    def branches = [:]
-                    for (def i = 0; i < region_list.size(); i++) {
-                        def oracle_region = region_list[i]
-                        echo "pipeline branch ${i} for ${oracle_region}";
+                    utils.RunRegionBranches(region_list) { oracle_region, branches ->
                         branches["Build vector-${oracle_region}"] = {
                             provisionJob(env.ENVIRONMENT,
                                 oracle_region,
@@ -90,7 +87,6 @@ pipeline {				//indicate the job is written in Declarative Pipeline
                             )
                         }
                     }
-                    parallel branches
                   }
                 }
             }

@@ -37,6 +37,7 @@
           default: git@github.com:jitsi/infra-customizations-private.git
           description: "Repo with customized configurations, defaults to 'git@github.com:jitsi/infra-customizations-private.git'."
           trim: true
+      - release-parallel-param
       - governance-params
 
     project-type: pipeline
