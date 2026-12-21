@@ -36,6 +36,24 @@ export NOMAD_VAR_environment="$ENVIRONMENT"
 export NOMAD_VAR_oracle_region="$ORACLE_REGION"
 export NOMAD_VAR_compartment_ocid="$COMPARTMENT_OCID"
 
+# OCI host capacity metrics. Capacity belongs to the region, not the environment,
+# so one environment per region collects it: set OCULAR_CAPACITY_ENABLED=true in
+# that site's stack-env.sh. The shapes reported are the ones each role's
+# create/rotate script launches by default; OCULAR_CAPACITY_ROLES narrows the
+# list of roles (default: every role in role-shapes-oracle.sh).
+[ -z "$OCULAR_CAPACITY_ENABLED" ] && OCULAR_CAPACITY_ENABLED="false"
+if [ "$OCULAR_CAPACITY_ENABLED" == "true" ]; then
+    . "$LOCAL_PATH/../clouds/oracle.sh" || true
+    . "$LOCAL_PATH/role-shapes-oracle.sh"
+    OCULAR_CAPACITY_SHAPES="$(role_shapes_json $OCULAR_CAPACITY_ROLES)"
+    if [ -z "$OCULAR_CAPACITY_SHAPES" ] || [ "$OCULAR_CAPACITY_SHAPES" == "[]" ]; then
+        echo "OCULAR_CAPACITY_ENABLED is true but no role shapes resolved for $ENVIRONMENT, exiting"
+        exit 2
+    fi
+    export NOMAD_VAR_capacity_enabled="true"
+    export NOMAD_VAR_capacity_shapes="$OCULAR_CAPACITY_SHAPES"
+fi
+
 JOB_NAME="ocular-$ORACLE_REGION"
 
 sed -e "s/\[JOB_NAME\]/$JOB_NAME/" "$NOMAD_JOB_PATH/ocular.hcl" | nomad job run -var="dc=$NOMAD_DC" -
