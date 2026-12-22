@@ -314,6 +314,7 @@ groups:
       service: infra
       severity: severe
       page: true
+      scope: local
     annotations:
       summary: canary service is down in ${var.dc}
       description: >-
@@ -342,6 +343,7 @@ groups:
     labels:
       service: infra
       severity: warn
+      scope: local
     annotations:
       summary: there are fewer than 3 consul servers in ${var.dc}
       description: >-
@@ -357,6 +359,7 @@ groups:
     labels:
       service: infra
       severity: severe
+      scope: local
     annotations:
       summary: the consul cluster is down in ${var.dc}
       description: >-
@@ -371,6 +374,7 @@ groups:
     labels:
       service: infra
       severity: warn
+      scope: local
     annotations:
       summary: nomad service is compromised in ${var.dc}
       description: >-
@@ -384,6 +388,7 @@ groups:
     labels:
       service: infra
       severity: severe
+      scope: local
     annotations:
       summary: nomad service is completely down in ${var.dc}
       description: >-
