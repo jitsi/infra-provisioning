@@ -330,10 +330,14 @@ elif [ "$getGroupHttpCode" == 200 ]; then
       # wait until the new instances report healthy application stats via the
       # sidecar before scaling down the old ones; on failure leave the old
       # instances serving and restore the previous instance configuration
-      export GROUP_NAME AUTOSCALER_URL TOKEN PRE_ROTATION_INSTANCE_IDS HEALTH_CHECK_TIMEOUT
+      export GROUP_NAME AUTOSCALER_URL TOKEN JWT_ENV_FILE PRE_ROTATION_INSTANCE_IDS HEALTH_CHECK_TIMEOUT
       EXPECTED_COUNT=$PROTECTED_INSTANCES_COUNT EXPECTED_VERSION="$JVB_VERSION" \
         $LOCAL_PATH/check-group-rotation-health.sh
-      if [ $? -gt 0 ]; then
+      HEALTH_CHECK_RET=$?
+      # the wait can be longer than the one hour the token is valid for
+      NEW_TOKEN=$(JWT_ENV_FILE=$JWT_ENV_FILE /opt/jitsi/jitsi-autoscaler-sidecar/scripts/jwt.sh)
+      [ -n "$NEW_TOKEN" ] && TOKEN="$NEW_TOKEN"
+      if [ $HEALTH_CHECK_RET -gt 0 ]; then
         echo "Health check FAILED for new instances in group $GROUP_NAME, skipping scale down; old instances are left running"
         if [ "$NEW_INSTANCE_CONFIGURATION_ID" != "$EXISTING_INSTANCE_CONFIGURATION_ID" ]; then
           echo "Restoring previous instance configuration $EXISTING_INSTANCE_CONFIGURATION_ID on group $GROUP_NAME"

@@ -64,8 +64,23 @@ fi
 [ -z "$HEALTH_CHECK_TIMEOUT" ] && HEALTH_CHECK_TIMEOUT=900
 [ -z "$HEALTH_CHECK_INTERVAL" ] && HEALTH_CHECK_INTERVAL=60
 
+# the token is valid for one hour, so a longer wait needs new ones. A caller that
+# exports only TOKEN keeps using that one
+[ -z "$TOKEN_REFRESH_SECONDS" ] && TOKEN_REFRESH_SECONDS=1800
+TOKEN_TIME=$(date +%s)
+
 WAIT_TOTAL_SECONDS=0
 while true; do
+  if [ -n "$JWT_ENV_FILE" ] && [ $(( $(date +%s) - TOKEN_TIME )) -ge $TOKEN_REFRESH_SECONDS ]; then
+    NEW_TOKEN=$(JWT_ENV_FILE=$JWT_ENV_FILE /opt/jitsi/jitsi-autoscaler-sidecar/scripts/jwt.sh)
+    if [ -n "$NEW_TOKEN" ]; then
+      TOKEN="$NEW_TOKEN"
+      TOKEN_TIME=$(date +%s)
+    else
+      echo "Failed to renew the autoscaler token, using the old one"
+    fi
+  fi
+
   instanceGroupGetResponse=$(curl -s -w "\n %{http_code}" -X GET \
     "$AUTOSCALER_URL"/groups/"$GROUP_NAME"/report \
     -H "Authorization: Bearer $TOKEN")

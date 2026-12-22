@@ -164,6 +164,15 @@ Things that follow from that:
   The recycle still fails when every region failed, when `expand-release-core` failed for another
   reason (an abort, or before it started the shards), or when a failed region lists no old shard.
   Check capacity first with `scripts/check-capacity-oracle.sh shard`.
+- **In a region without free hosts, let the jobs wait for one.** For shards, set
+  `CAPACITY_WAIT_HOURS` on `recycle-release-core`, `expand-release-core` or `provision-shard`:
+  after an `Out of host capacity` error, `scripts/create-shard-oracle.sh` runs terraform again
+  every 5 minutes for up to that many hours. Other errors still fail at once. While a shard waits
+  it is not in Consul yet, so another shard build in the same environment can pick the same
+  number: give that one a `SHARD_NUMBERS`. For JVBs, set `HEALTH_CHECK_TIMEOUT` (seconds) on
+  `release-jvb`: the autoscaler keeps launching the missing JVBs by itself, one by one as hosts
+  come free, and the old JVBs stay until all the new ones are healthy. If that wait runs out, the
+  desired count of the group stays raised, so lower it by hand.
 - **`CLOUDS` does not limit the delete.** The list in step 1 is filtered only by `ORACLE_REGION`,
   but `expand-release-core` builds shards only for `CLOUDS`. Set `CLOUDS` to a subset without
   `ORACLE_REGION`, and the job deletes the old shards in every cloud but replaces them only in the

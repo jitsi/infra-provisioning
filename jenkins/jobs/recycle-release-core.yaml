@@ -36,6 +36,10 @@
           description: "Seconds to wait before deleting old shards after drain"
           default: 21600
           trim: true
+      - string:
+          name: CAPACITY_WAIT_HOURS
+          description: "Hours to keep trying, every 5 minutes, when OCI has no host for a new shard. Empty fails at the first try"
+          trim: true
       - infra-branch-param
       - string:
           name: CLOUD_PROVIDER
