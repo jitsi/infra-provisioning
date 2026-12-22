@@ -160,13 +160,34 @@ pipeline {
                 }
 
                 def image_arch = utils.ImageArchFromShape(jvb_shape)
-                buildJvbImage(env.JVB_VERSION,
-                        env.ENVIRONMENT,
-                        env.CLOUDS,
-                        env.FORCE_BUILD_IMAGE,
-                        env.VIDEO_INFRA_BRANCH,
-                        image_arch
-                        )
+                def fallback_arch = utils.JVBFallbackImageArch(env.ENVIRONMENT, image_arch)
+                def builds = [:]
+                builds["JVB image ${image_arch}"] = {
+                    buildJvbImage(env.JVB_VERSION,
+                            env.ENVIRONMENT,
+                            env.CLOUDS,
+                            env.FORCE_BUILD_IMAGE,
+                            env.VIDEO_INFRA_BRANCH,
+                            image_arch
+                            )
+                }
+                // the same JVB version for the architecture of the fallback shapes.
+                // Nothing launches from this image unless a pool is created on a
+                // fallback shape, so a failed build does not stop the release.
+                if (fallback_arch) {
+                    builds["JVB image ${fallback_arch}"] = {
+                        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE', catchInterruptions: false, message: "JVB ${fallback_arch} image build failed, this release has no image for the fallback shapes") {
+                            buildJvbImage(env.JVB_VERSION,
+                                    env.ENVIRONMENT,
+                                    env.CLOUDS,
+                                    env.FORCE_BUILD_IMAGE,
+                                    env.VIDEO_INFRA_BRANCH,
+                                    fallback_arch
+                                    )
+                        }
+                    }
+                }
+                parallel builds
             }
         }
     }

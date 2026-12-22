@@ -259,6 +259,7 @@ scripts/versioning-manager.sh
 
 def useReleaseBackends
 def recordReleases
+def jvbFallbackImageArch = ''
 
 pipeline {
     agent any
@@ -303,6 +304,9 @@ pipeline {
                         recordReleases = utils.GetAnsibleVar(env.ENVIRONMENT, "release_recording_enabled")
                         echo recordReleases
                     }
+                    def jvb_shape = env.JVB_SHAPE ?: utils.JVBShapeFromEnvironment(env.ENVIRONMENT)
+                    jvbFallbackImageArch = utils.JVBFallbackImageArch(env.ENVIRONMENT, utils.ImageArchFromShape(jvb_shape))
+                    echo "JVB fallback image architecture: ${jvbFallbackImageArch ?: 'none'}"
                 }
             }
         }
@@ -389,6 +393,28 @@ pipeline {
                                 env.VIDEO_INFRA_BRANCH,
                                 image_arch
                             )
+                        }
+                    }
+                }
+
+                // the same JVB version for the architecture of the fallback shapes.
+                // Nothing launches from this image unless a pool is created on a
+                // fallback shape, so a failed build does not stop the release.
+                stage("build fallback JVB image in Oracle") {
+                    when {
+                        expression {env.CLOUD_PROVIDER == 'oracle' && jvbFallbackImageArch != ''}
+                    }
+                    steps {
+                        script {
+                            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE', catchInterruptions: false, message: "JVB ${jvbFallbackImageArch} image build failed, this release has no image for the fallback shapes") {
+                                buildJvbImage(env.JVB_VERSION,
+                                    env.ENVIRONMENT,
+                                    env.CLOUDS,
+                                    env.FORCE_BUILD_JVB_IMAGE,
+                                    env.VIDEO_INFRA_BRANCH,
+                                    jvbFallbackImageArch
+                                )
+                            }
                         }
                     }
                 }

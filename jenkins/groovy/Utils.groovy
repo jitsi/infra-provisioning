@@ -598,6 +598,29 @@ echo \$IMAGE_ARCH"""
     }
 }
 
+// the architecture, other than image_arch, that the environment's JVB fallback shapes run on
+// (JVB_FALLBACK_SHAPES in the site's stack-env.sh, space separated). Empty when the site
+// sets none, or when they all run on image_arch.
+def JVBFallbackImageArch(environment, image_arch) {
+    dir('infra-provisioning') {
+        def arch = sh(
+        returnStdout: true,
+        script: """#!/bin/bash
+. ./clouds/oracle.sh
+. ./sites/${environment}/stack-env.sh
+for S in \$JVB_FALLBACK_SHAPES; do
+    arch_from_shape \$S
+    if [ "\$IMAGE_ARCH" != "${image_arch}" ]; then
+        echo \$IMAGE_ARCH
+        break
+    fi
+done
+exit 0"""
+        ).trim();
+        return arch
+    }
+}
+
 // default image architecture for an image type when IMAGE_ARCH is not set,
 // matching the per-type default used by the build scripts (see scripts/image-arch.sh)
 def DefaultImageArch(image_type) {
