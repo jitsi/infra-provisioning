@@ -43,6 +43,10 @@
           default: global
           description: "Pool mode for JVBs, defaults to 'global'"
       - string:
+          name: JVB_POOL_NAME
+          description: "Name of the pool, defaults to '<environment>-<region>-<pool mode>-<release number>'. Set it to run a second pool of the same release and mode, for example on another SHAPE. Keep the form '<environment>-<region>-<label>-<release number>', so that the pool is found and deleted with its release."
+          trim: true
+      - string:
           name: JVB_POOL_STATUS
           description: "Pool status for JVBs, defaults to 'ready' in script"
       - string:
