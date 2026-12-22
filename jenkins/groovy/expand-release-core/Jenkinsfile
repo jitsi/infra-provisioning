@@ -93,12 +93,14 @@ pipeline {				//indicate the job is written in Declarative Pipeline
                             def oracle_shards_by_cloud;
                             echo "cloud list ${cloud_list}";
                             if (env.ORACLE_REGION) {
-                                def aws_region = sh(
+                                def region_clouds = sh(
                                     returnStdout: true,
-                                    script: "yq '.oracle_to_aws_region_map.\"${env.ORACLE_REGION}\"' < config/vars.yml"
+                                    script: "CLOUDS='${cloud_list.join(' ')}' ORACLE_REGION='${env.ORACLE_REGION}' scripts/clouds_in_region.sh"
                                 ).trim()
-                                echo "Oracle region ${env.ORACLE_REGION} maps to AWS region ${aws_region}";
-                                cloud_list = cloud_list.findAll { it.startsWith(aws_region + "-") }
+                                if (!region_clouds) {
+                                    error("no cloud in ${env.ORACLE_REGION} among: ${cloud_list.join(' ')}")
+                                }
+                                cloud_list = region_clouds.split(' ')
                                 env.CLOUDS = cloud_list.join(' ')
                                 echo "Filtered clouds to region ${env.ORACLE_REGION}: ${cloud_list}";
                             }
