@@ -31,6 +31,10 @@
           name: RELEASE_NUMBER
           description: "Release number for shards"
           trim: true
+      - string:
+          name: CAPACITY_WAIT_HOURS
+          description: "Hours to keep trying, every 5 minutes, when OCI has no host for a new shard. Empty fails at the first try"
+          trim: true
       - infra-branch-param
       - string:
           name: CLOUD_PROVIDER

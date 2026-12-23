@@ -14,7 +14,8 @@ def expandRelease(shard_environment,clouds,oracle_region,core_cloud_provider,clo
         [$class: 'StringParameterValue', name: 'RELEASE_BRANCH', value: gitBranch],
         [$class: 'StringParameterValue', name: 'VIDEO_INFRA_BRANCH', value: video_infra_branch],
         [$class: 'StringParameterValue', name: 'RECYCLE_MODE', value: 'true'],        
-        [$class: 'StringParameterValue', name: 'SKIP_SHARD_READY', value: 'true'] // start new shards in drain mode        
+        [$class: 'StringParameterValue', name: 'SKIP_SHARD_READY', value: 'true'], // start new shards in drain mode
+        [$class: 'StringParameterValue', name: 'CAPACITY_WAIT_HOURS', value: env.CAPACITY_WAIT_HOURS ?: '']
     ]
 
     return expandJob
