@@ -401,26 +401,41 @@ get_grid_node_count() {
     echo "$response" | jq '[.data.nodesInfo.nodes[] | select(.status == "UP")] | length' 2>/dev/null || echo 0
 }
 
-# Waits until the grid has the UP nodes for this build: its own slots on top of the sessions running
-# and queued now, at most the desired pool size. The other reservations are not waited for: their
-# builds wait for their own nodes, and a node of theirs that is still booting does not hold this one up.
+# Waits until the grid has the UP nodes for this build, at most the desired pool size. It needs both:
+# - its own slots on top of the sessions running and queued now;
+# - the slots that were reserved when this build reserved, its own among them. The sessions do not
+#   tell what the other builds use: one that has its nodes runs fewer sessions than it reserved most
+#   of the time, and none between two of its test runs. Its nodes are then free, this build would
+#   start on them, and both would queue for sessions until the nodes of this build are UP.
+# A reservation made after the one of this build is not waited for: its build waits for its own
+# nodes. A reservation that ended while this build waits is no longer waited for either.
 wait_for_nodes() {
     local desired="$1"
     local timeout="$2"
     local own_slots="$3"
+    local reserved="$4"
+    local arch="$5"
     local elapsed=0
-    echo "Waiting for $own_slots free UP nodes on grid $GRID_URL, at most $desired (timeout: ${timeout}s)"
+    [[ "$reserved" =~ ^[0-9]+$ ]] || reserved=0
+    echo "Waiting for $own_slots free UP nodes on grid $GRID_URL, $reserved reserved, at most $desired (timeout: ${timeout}s)"
     while [ $elapsed -lt "$timeout" ]; do
-        local up_count sessions queued needed
+        local up_count sessions queued needed reserved_now
         up_count=$(get_grid_node_count)
         read -r sessions queued <<< "$(get_grid_sessions)"
+        # Fewer slots reserved than before: a reservation ended. The reservation of this build is
+        # always there, so a smaller number than its slots means the reservations could not be read.
+        reserved_now=$(get_total_reserved_slots "$arch" || true)
+        if [[ "$reserved_now" =~ ^[0-9]+$ ]] && [ "$reserved_now" -ge "$own_slots" ] && [ "$reserved_now" -lt "$reserved" ]; then
+            reserved=$reserved_now
+        fi
         if [[ "$sessions" =~ ^[0-9]+$ ]] && [[ "$queued" =~ ^[0-9]+$ ]]; then
             needed=$((sessions + queued + own_slots))
+            [ "$needed" -lt "$reserved" ] && needed=$reserved
             [ "$needed" -gt "$desired" ] && needed=$desired
         else
             needed=$desired
         fi
-        echo "  UP nodes: $up_count / $needed (sessions: ${sessions:-?}, queued: ${queued:-?}, elapsed: ${elapsed}s)"
+        echo "  UP nodes: $up_count / $needed (sessions: ${sessions:-?}, queued: ${queued:-?}, reserved: $reserved, elapsed: ${elapsed}s)"
         if [ "$up_count" -ge "$needed" ] 2>/dev/null; then
             echo "Grid has $up_count UP nodes, ready"
             return 0
@@ -513,7 +528,7 @@ cmd_request() {
 
     # Wait for nodes to be UP. A scale-up takes ~12 minutes. When it takes longer, carry on with the
     # nodes there are: the tests then queue on the grid instead of not running at all.
-    if ! wait_for_nodes "$total_desired" "$GRID_WAIT_TIMEOUT" "$GRID_SLOTS_REQUESTED"; then
+    if ! wait_for_nodes "$total_desired" "$GRID_WAIT_TIMEOUT" "$GRID_SLOTS_REQUESTED" "$total_reserved" "$arch"; then
         echo "Continuing with $(get_grid_node_count) UP nodes"
     fi
 }
