@@ -54,110 +54,17 @@ done
 
 # resolve the role's default shape and size the way its create/rotate script does;
 # explicit SHAPE/OCPUS/MEMORY_IN_GBS from the caller always win
-case "$ROLE" in
-  consul)
-    # terraform/consul-server/create-consul-server-oracle.sh
-    [ -z "$SHAPE" ] && SHAPE="$DEFAULT_CONSUL_SHAPE"
-    if [[ "$SHAPE" == "$SHAPE_A_1" ]]; then
-      [ -z "$OCPUS" ] && OCPUS=4
-    else
-      [ -z "$OCPUS" ] && OCPUS=2
-    fi
-    [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=16
-    ;;
-  shard|signal|core)
-    # terraform/shard-core/create-shard-core-oracle.sh (VISITORS_FACTOR not applied)
-    [ -z "$SHAPE" ] && SHAPE="$DEFAULT_SIGNAL_SHAPE"
-    [ -z "$SHAPE" ] && SHAPE="$SHAPE_A_1"
-    [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS="$SIGNAL_MEMORY_IN_GBS"
-    [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=16
-    if [[ "$SHAPE" == "$SHAPE_A_1" ]]; then
-      [ -z "$OCPUS" ] && OCPUS="$SIGNAL_OCPUS"
-      [ -z "$OCPUS" ] && OCPUS=8
-    elif [[ "$SHAPE" == "$SHAPE_A_2" ]]; then
-      [ -z "$OCPUS" ] && [ -n "$SIGNAL_OCPUS" ] && OCPUS="$((SIGNAL_OCPUS/2))"
-      [ -z "$OCPUS" ] && OCPUS=4
-    else
-      [ -z "$OCPUS" ] && OCPUS="$SIGNAL_OCPUS"
-      [ -z "$OCPUS" ] && OCPUS=4
-    fi
-    ;;
-  haproxy)
-    # terraform/haproxy-shards/create-haproxy-stack-oracle.sh
-    [ -z "$SHAPE" ] && SHAPE="$HAPROXY_SHAPE"
-    [ -z "$SHAPE" ] && SHAPE="$DEFAULT_HAPROXY_SHAPE"
-    if [[ "$SHAPE" == "$SHAPE_A_1" ]]; then
-      [ -z "$OCPUS" ] && OCPUS=4
-    else
-      [ -z "$OCPUS" ] && OCPUS=2
-    fi
-    [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=16
-    ;;
-  nomad-pool|nomad)
-    # terraform/nomad-pool/create-nomad-pool-stack.sh
-    [ -z "$SHAPE" ] && SHAPE="$DEFAULT_NOMAD_POOL_SHAPE"
-    [ -z "$SHAPE" ] && SHAPE="$SHAPE_A_1"
-    if [[ "$SHAPE" == "$SHAPE_A_1" ]]; then
-      [ -z "$OCPUS" ] && OCPUS=12
-    else
-      [ -z "$OCPUS" ] && OCPUS=6
-    fi
-    [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=64
-    ;;
-  coturn)
-    # terraform/create-coturn-stack/create-coturn-stack-oracle.sh
-    [ -z "$SHAPE" ] && SHAPE="$DEFAULT_COTURN_SHAPE"
-    if [[ "$SHAPE" == "$SHAPE_A_1" ]]; then
-      [ -z "$OCPUS" ] && OCPUS=8
-    else
-      [ -z "$OCPUS" ] && OCPUS=4
-    fi
-    [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=16
-    ;;
-  jvb)
-    # scripts/create-or-rotate-custom-jvb-oracle.sh
-    [ -z "$SHAPE" ] && SHAPE="$JVB_SHAPE"
-    [ -z "$SHAPE" ] && SHAPE="$DEFAULT_SHAPE"
-    if [[ "$SHAPE" == "$SHAPE_A_1" ]]; then
-      [ -z "$OCPUS" ] && OCPUS=8
-    else
-      [ -z "$OCPUS" ] && OCPUS=4
-    fi
-    [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=12
-    ;;
-  jibri)
-    # scripts/create-or-rotate-jibri-oracle.sh (java-jibri)
-    [ -z "$SHAPE" ] && SHAPE="$JIBRI_SHAPE"
-    [ -z "$SHAPE" ] && SHAPE="$DEFAULT_JIBRI_SHAPE"
-    case "$SHAPE" in
-      "$SHAPE_E_3") [ -z "$OCPUS" ] && OCPUS=4; [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=16 ;;
-      "$SHAPE_E_6") [ -z "$OCPUS" ] && OCPUS=1; [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=8 ;;
-      "$SHAPE_A_1") [ -z "$OCPUS" ] && OCPUS=4; [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=8 ;;
-      *) [ -z "$OCPUS" ] && OCPUS=2; [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=8 ;;
-    esac
-    ;;
-  sip-jibri)
-    # scripts/create-or-rotate-jibri-oracle.sh (sip-jibri)
-    [ -z "$SHAPE" ] && SHAPE="$SIP_JIBRI_SHAPE"
-    [ -z "$SHAPE" ] && SHAPE="$DEFAULT_SIP_JIBRI_SHAPE"
-    [ -z "$OCPUS" ] && OCPUS=8
-    if [[ "$SHAPE" == "$SHAPE_A_1" ]]; then
-      [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=8
-    else
-      [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS=16
-    fi
-    ;;
-  "")
-    if [ -z "$SHAPE" ]; then
-      echo "## ERROR: give a role (consul, shard, haproxy, nomad-pool, coturn, jvb, jibri, sip-jibri) or set SHAPE; exiting..."
-      exit 2
-    fi
-    ;;
-  *)
-    echo "## ERROR: unknown role '$ROLE'; known roles: consul, shard, haproxy, nomad-pool, coturn, jvb, jibri, sip-jibri"
+. "$LOCAL_PATH/role-shapes-oracle.sh"
+
+if [ -z "$ROLE" ]; then
+  if [ -z "$SHAPE" ]; then
+    echo "## ERROR: give a role (consul, shard, haproxy, nomad-pool, coturn, jvb, jibri, sip-jibri) or set SHAPE; exiting..."
     exit 2
-    ;;
-esac
+  fi
+elif ! role_shape "$ROLE"; then
+  echo "## ERROR: unknown role '$ROLE'; known roles: consul, shard, haproxy, nomad-pool, coturn, jvb, jibri, sip-jibri"
+  exit 2
+fi
 
 if [ -z "$SHAPE" ]; then
   echo "## ERROR: no default shape resolved for role '$ROLE' in $ENVIRONMENT; set SHAPE explicitly"
