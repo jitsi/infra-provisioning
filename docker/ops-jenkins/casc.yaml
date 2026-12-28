@@ -56,12 +56,15 @@ jenkins:
               # The mirror is reachable because jenkins-ops and the ops-prod
               # us-phoenix-1 mirror share the 10.34/16 VCN. An agent without that
               # route would simply fail over to github.
+              #
+              # Each one can be set on the controller container. A controller with no
+              # mirror in its own network sets them empty, and checkouts go to github.
               environmentsString: |
-                INFRA_PROVISIONING_MIRROR_REPO=https://ops-prod-us-phoenix-1-git.jitsi.net/jitsi/infra-provisioning.git
-                INFRA_CONFIGURATION_MIRROR_REPO=https://ops-prod-us-phoenix-1-git.jitsi.net/jitsi/infra-configuration.git
-                INFRA_CUSTOMIZATIONS_MIRROR_REPO=https://ops-prod-us-phoenix-1-git.jitsi.net/jitsi/infra-customizations-private.git
-                INFRA_MIRROR_CREDENTIALS_ID=gitea-mirror-reader
-                MEET_MIRROR_REPO=https://ops-prod-us-phoenix-1-git.jitsi.net/jitsi/jitsi-meet.git
+                INFRA_PROVISIONING_MIRROR_REPO=${INFRA_PROVISIONING_MIRROR_REPO:-https://ops-prod-us-phoenix-1-git.jitsi.net/jitsi/infra-provisioning.git}
+                INFRA_CONFIGURATION_MIRROR_REPO=${INFRA_CONFIGURATION_MIRROR_REPO:-https://ops-prod-us-phoenix-1-git.jitsi.net/jitsi/infra-configuration.git}
+                INFRA_CUSTOMIZATIONS_MIRROR_REPO=${INFRA_CUSTOMIZATIONS_MIRROR_REPO:-https://ops-prod-us-phoenix-1-git.jitsi.net/jitsi/infra-customizations-private.git}
+                INFRA_MIRROR_CREDENTIALS_ID=${INFRA_MIRROR_CREDENTIALS_ID:-gitea-mirror-reader}
+                MEET_MIRROR_REPO=${MEET_MIRROR_REPO:-https://ops-prod-us-phoenix-1-git.jitsi.net/jitsi/jitsi-meet.git}
             remoteFs: "/home/jenkins/agent"
             connector:
               attach:
