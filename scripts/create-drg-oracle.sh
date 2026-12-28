@@ -1,4 +1,6 @@
 #!/bin/bash
+LOCAL_PATH=$(dirname "${BASH_SOURCE[0]}")
+
 [ -e ./stack-env.sh ] && . ./stack-env.sh
 
 if [ -z "$ENVIRONMENT" ]; then
