@@ -27,6 +27,8 @@ fi
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../clouds/${ORACLE_CLOUD_NAME}.sh
 
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+
 [ -z "$VCN_NAME_ROOT" ] && VCN_NAME_ROOT="$ORACLE_REGION-$ENVIRONMENT"
 VCN_NAME="$VCN_NAME_ROOT-vcn"
 vcn_details=$(oci network vcn list --region "$ORACLE_REGION" --compartment-id "${COMPARTMENT_OCID}" --display-name "${VCN_NAME}" --all)
@@ -58,7 +60,7 @@ else
 fi
 
 ### add routes to the private address space
-CIDRS="10.0.0.0/8"
+CIDRS="$INTERNAL_CIDR"
 
 ROUTE_TABLE_NAME="Route Table ${VCN_NAME}"
 route_table_details=$(oci network route-table list --region "$ORACLE_REGION" --compartment-id "${COMPARTMENT_OCID}" --vcn-id "${vcn_id}" --display-name "${ROUTE_TABLE_NAME}" --all)

@@ -32,6 +32,8 @@ resolve_git_mirror_host
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+
 [ -z "$SHAPE" ] && SHAPE="$SHAPE_E_6"
 
 [ -z "$MEMORY_IN_GBS" ] && MEMORY_IN_GBS="32"
@@ -123,6 +125,7 @@ if [ -z "$NOMAD_SECURITY_GROUP_ID" ]; then
   terraform $TF_GLOBALS_CHDIR_SG apply \
     -var="oracle_region=$ORACLE_REGION" \
     -var="tenancy_ocid=$TENANCY_OCID" \
+    -var="internal_cidr=$INTERNAL_CIDR" \
     -var="compartment_ocid=$COMPARTMENT_OCID" \
     -var="vcn_name=$VCN_NAME" \
     -var="resource_name_root=$RESOURCE_NAME_ROOT" \

@@ -86,6 +86,10 @@ locals {
     }
 }
 
+variable "internal_cidr" {
+  default = "10.0.0.0/8"
+}
+
 provider "oci" {
   region = var.oracle_region
   tenancy_ocid = var.tenancy_ocid
@@ -217,7 +221,7 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = "10.0.0.0/8"
+  source = var.internal_cidr
   stateless = false
 
   tcp_options {
@@ -232,7 +236,7 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "17"
-  source = "10.0.0.0/8"
+  source = var.internal_cidr
   stateless = false
 
   udp_options {

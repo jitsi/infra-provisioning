@@ -30,6 +30,8 @@ resolve_git_mirror_host
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+
 [ -z "$SHAPE" ] && SHAPE="$DEFAULT_CONSUL_SHAPE"
 if [[ "$SHAPE" == "VM.Standard.E6.Flex" ]]; then
   [ -z "$OCPUS" ] && OCPUS=2
@@ -123,7 +125,7 @@ else
   echo "Run ansible as $SSH_USER"
 fi
 
-[ -z "$INGRESS_CIDR" ] && INGRESS_CIDR="10.0.0.0/8"
+[ -z "$INGRESS_CIDR" ] && INGRESS_CIDR="$INTERNAL_CIDR"
 
 [ -z "$USER_PUBLIC_KEY_PATH" ] && USER_PUBLIC_KEY_PATH="~/.ssh/id_ed25519.pub"
 
@@ -210,6 +212,7 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="role=$ROLE" \
   -var="git_branch=$ORACLE_GIT_BRANCH" \
   -var="tenancy_ocid=$TENANCY_OCID" \
+  -var="internal_cidr=$INTERNAL_CIDR" \
   -var="compartment_ocid=$COMPARTMENT_OCID" \
   -var="vcn_name=$VCN_NAME" \
   -var="resource_name_root=$RESOURCE_NAME_ROOT" \

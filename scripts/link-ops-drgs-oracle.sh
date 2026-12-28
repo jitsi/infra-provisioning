@@ -36,8 +36,12 @@ else
     echo -e "## connecting $ENVIRONMENT in $ORACLE_REGION to OPS_ENVIRONMENTS:\n$OPS_ENVIRONMENTS"
 fi
 
+[ -e "$LOCAL_PATH/../clouds/oracle.sh" ] && . $LOCAL_PATH/../clouds/oracle.sh
+
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../clouds/${ORACLE_CLOUD_NAME}.sh
+
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
 
 if [ -z "$COMPARTMENT_OCID" ]; then
   echo "## no COMPARTMENT_OCID found, exiting..."
@@ -45,7 +49,7 @@ if [ -z "$COMPARTMENT_OCID" ]; then
 fi
 
 #set -x
-CIDRS="10.0.0.0/8"
+CIDRS="$INTERNAL_CIDR"
 OPS_COMPARTMENT_OCID="$COMPARTMENT_OCID"
 
 [ -z "$VCN_NAME_ROOT" ] && VCN_NAME_ROOT="$ORACLE_REGION-$ENVIRONMENT"

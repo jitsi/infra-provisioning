@@ -105,6 +105,10 @@ locals {
   shard_availability_domain = var.availability_domains[var.shard_number%length(var.availability_domains)]
 }
 
+variable "internal_cidr" {
+  default = "10.0.0.0/8"
+}
+
 provider "oci" {
   region = var.oracle_region
   tenancy_ocid = var.tenancy_ocid
@@ -205,7 +209,7 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = "10.0.0.0/8"
+  source = var.internal_cidr
   stateless = false
 
   tcp_options {
@@ -221,7 +225,7 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = "10.0.0.0/8"
+  source = var.internal_cidr
   stateless = false
 
   tcp_options {
@@ -237,7 +241,7 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = "10.0.0.0/8"
+  source = var.internal_cidr
   stateless = false
 
   tcp_options {
@@ -253,7 +257,7 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = "10.0.0.0/8"
+  source = var.internal_cidr
   stateless = false
 
   tcp_options {
@@ -269,7 +273,7 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = "10.0.0.0/8"
+  source = var.internal_cidr
   stateless = false
 
   tcp_options {

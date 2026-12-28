@@ -38,6 +38,7 @@ resolve_git_mirror_host
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
 
 if [ -z "$INFRA_CONFIGURATION_REPO" ]; then
   echo "No INFRA_CONFIGURATION_REPO found. using default..."
@@ -281,7 +282,7 @@ else
   # 52.41.182.55 - jenkins.jitsi.net
   # 129.146.35.175 - jenkins-ops.jitsi.net
   # 129.146.91.164 - alpha.jitsi.net
-  [ -z "$LB_WHITELIST" ] && LB_WHITELIST='["10.0.0.0/8","35.163.97.98/32","52.41.182.55/32","129.146.35.175/32","129.146.91.164/32"]'
+  [ -z "$LB_WHITELIST" ] && LB_WHITELIST="[\"$INTERNAL_CIDR\",\"35.163.97.98/32\",\"52.41.182.55/32\",\"129.146.35.175/32\",\"129.146.91.164/32\"]"
 
   [ -z "$S3_STATE_KEY_LB" ] && S3_STATE_KEY_LB="${S3_STATE_BASE}/terraform-lb.tfstate"
 

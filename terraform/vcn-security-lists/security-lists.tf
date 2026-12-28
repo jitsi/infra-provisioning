@@ -8,6 +8,10 @@ variable "ops_peer_cidrs" {
 }
 variable "vcn_name" {}
 
+variable "internal_cidr" {
+  default = "10.0.0.0/8"
+}
+
 provider "oci" {
   region = var.oracle_region
   tenancy_ocid = var.tenancy_ocid
@@ -123,7 +127,7 @@ resource "oci_core_security_list" "private_security_list" {
     // allow consul TCP gossip traffic internally
     ingress_security_rules {
         protocol  = "6"         // tcp
-        source    = "10.0.0.0/8"
+        source    = var.internal_cidr
         source_type = "CIDR_BLOCK"
         stateless = false
         description = "allow consul TCP gossip traffic internally"
@@ -137,7 +141,7 @@ resource "oci_core_security_list" "private_security_list" {
     // allow consul UDP gossip traffic internally
     ingress_security_rules {
         protocol  = "17"         // udp
-        source    = "10.0.0.0/8"
+        source    = var.internal_cidr
         source_type = "CIDR_BLOCK"
         stateless = false
         description = "allow consul UDP gossip traffic internally"
