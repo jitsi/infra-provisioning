@@ -89,11 +89,11 @@ data "oci_core_security_lists" "private_security_list" {
 // A /16 keeps the fixed layout it has always had. A block of any other size is divided by
 // fractions of the block, so the subnets always fit inside it. For a /19 at x.y.z.0:
 //   z+1.0/24 public, z+2.0/24 public 2 (coturn), z+4.0/24 sip jibri, z+5.0/24 jigasi,
-//   z+8.0/21 JVB, z+16.0/20 NAT
+//   z+8.0/21 JVB, z+16.0/21 NAT. z+24.0/21 is left unassigned
 locals {
   vcn_cidr           = data.oci_core_vcns.vcns.virtual_networks[0].cidr_block
   legacy_layout      = split("/", local.vcn_cidr)[1] == "16"
-  nat_subnet_cidr    = local.legacy_layout ? format("%s.%s.128.0/18", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 1, 1)
+  nat_subnet_cidr    = local.legacy_layout ? format("%s.%s.128.0/18", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 2, 2)
   coturn_subnet_cidr = local.legacy_layout ? format("%s.%s.2.0/24", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 5, 2)
 }
 
