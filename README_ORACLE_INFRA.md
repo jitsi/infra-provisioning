@@ -12,12 +12,21 @@ this is how to create them:
   * Eg. `oci os bucket create --region eu-frankfurt-1 --name tf-state-all -c $COMPARTMENT_OCID -ns $OCI_NAMESPACE --object-events-enabled false --versioning Enabled`
 * Create jitsi tag namespace with the `create-defined-tags-for-a-new-compartment-oracle` Jenkins job.
 
+IAM changes are only accepted in the home region of the tenancy. `terraform/tags` and
+`terraform/create-initial-policies` use `ORACLE_HOME_REGION` (set it in `clouds/oracle.sh`;
+default `eu-frankfurt-1`) for the API calls and for the terraform state bucket.
+
 ## How To Configure A New Compartment
 #### Create a new Compartment and associated Dynamic Groups, including Jibri and Recovery Agent Dynamic Group
 * Run the `provision-compartment-oracle` Jenkins job then wait for it ~10m to come up in the UI
 
 #### Create general Policies
 * Run the `create-main-policies-for-a-new-compartment-oracle` job.
+* Or by hand: `COMPARTMENT_NAME=<name> COMPARTMENT_OCID=<ocid> terraform/create-initial-policies/create-policies.sh`.
+  The state is kept in `tf-state-$COMPARTMENT_NAME` under `$COMPARTMENT_NAME/initial-policies/terraform.tfstate`,
+  so the bucket has to exist first. A compartment whose policy was created before the state was
+  kept there needs `ACTION=import` once (`oci_identity_policy.policy <policy ocid>`).
+* The dynamic groups and every group named in the policy must exist before the policy is created.
 
 #### Create Bucket to store Terraform states
 * Needed for all terraform scripts which store the state, including `create-defined-tags.sh`

@@ -14,8 +14,9 @@ fi
 #pull in cloud-specific variables, e.g. tenancy
 [ -e "$LOCAL_PATH/../../clouds/oracle.sh" ] && . $LOCAL_PATH/../../clouds/oracle.sh
 
-#Error Message: Please go to your home region fra to execute CREATE, UPDATE and DELETE operations.
-ORACLE_REGION=eu-frankfurt-1
+# IAM changes are only accepted in the home region of the tenancy
+[ -z "$ORACLE_HOME_REGION" ] && ORACLE_HOME_REGION="eu-frankfurt-1"
+ORACLE_REGION="$ORACLE_HOME_REGION"
 if [ -z "$ORACLE_REGION" ]; then
   echo "No ORACLE_REGION found.  Exiting..."
   exit 203

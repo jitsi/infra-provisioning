@@ -3,9 +3,25 @@ variable "compartment_name" {}
 variable "dynamic_group_name" {}
 variable "policy_name" {}
 variable "compartment_id" {}
+variable "oracle_region" {}
 
 provider "oci" {
+  region = var.oracle_region
   tenancy_ocid = var.tenancy_ocid
+}
+
+terraform {
+  backend "s3" {
+    skip_region_validation = true
+    skip_credentials_validation = true
+    skip_metadata_api_check = true
+    force_path_style = true
+  }
+  required_providers {
+      oci = {
+          source  = "oracle/oci"
+      }
+  }
 }
 
 resource "oci_identity_policy" "policy" {
