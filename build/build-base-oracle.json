@@ -20,6 +20,9 @@
     "connection_ssh_private_key_file": "",
     "ansible_python_interpreter": "",
     "connection_use_private_ip": "false",
+    "oracle_config_profile": "DEFAULT",
+    "connection_ssh_proxy_host": "",
+    "connection_ssh_proxy_port": "1080",
     "tag_namespace": "",
     "infra_customizations_repo": "git@github.com:jitsi/infra-customizations.git",
     "infra_configuration_repo": "git@github.com:jitsi/infra-configuration.git",
@@ -28,6 +31,7 @@
   "builders": [
     {
       "type": "oracle-oci",
+      "access_cfg_file_account": "{{user `oracle_config_profile`}}",
       "availability_domain": "{{user `availability_domain`}}",
       "region": "{{user `region`}}",
       "base_image_ocid": "{{user `base_image_ocid`}}",
@@ -43,6 +47,8 @@
       "ssh_username": "{{user `ansible_ssh_user`}}",
       "ssh_private_key_file": "{{user `connection_ssh_private_key_file`}}",
       "use_private_ip": "{{user `connection_use_private_ip`}}",
+      "ssh_proxy_host": "{{user `connection_ssh_proxy_host`}}",
+      "ssh_proxy_port": "{{user `connection_ssh_proxy_port`}}",
       "defined_tags": {
         "{{user `tag_namespace`}}": {
           "Name": "{{user `base_image_name`}}",
