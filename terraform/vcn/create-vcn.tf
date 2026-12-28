@@ -186,7 +186,7 @@ locals {
 
 // A /16 keeps the fixed layout it has always had. A block of any other size is divided by
 // fractions of the block, so the subnets always fit inside it. For a /19 at x.y.z.0:
-//   z+1.0/24 public, z+2.0/24 public 2 (coturn), z+4.0/26 sip jibri, z+5.0/25 jigasi,
+//   z+1.0/24 public, z+2.0/24 public 2 (coturn), z+4.0/24 sip jibri, z+5.0/24 jigasi,
 //   z+8.0/21 JVB, z+16.0/20 NAT
 locals {
   legacy_layout      = split("/", var.vcn_cidr)[1] == "16"

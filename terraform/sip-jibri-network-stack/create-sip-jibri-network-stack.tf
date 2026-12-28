@@ -45,11 +45,11 @@ data "oci_core_route_tables" "private_route_tables" {
 // ============ SUBNET ============
 
 // In a /16 the sip jibri subnet is x.y.4.0/26. In a block of any other size it is a fraction of
-// the block (see terraform/vcn-adsubnets): for a /19 at x.y.z.0, z+4.0/26.
+// the block (see terraform/vcn-adsubnets): for a /19 at x.y.z.0, z+4.0/24.
 locals {
   vcn_cidr              = data.oci_core_vcns.vcns.virtual_networks[0].cidr_block
   legacy_layout         = split("/", local.vcn_cidr)[1] == "16"
-  sip_jibri_subnet_cidr = local.legacy_layout ? format("%s.%s.4.0/26", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 7, 16)
+  sip_jibri_subnet_cidr = local.legacy_layout ? format("%s.%s.4.0/26", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 5, 4)
 }
 
 resource "oci_core_subnet" "sip_jibri_subnet" {

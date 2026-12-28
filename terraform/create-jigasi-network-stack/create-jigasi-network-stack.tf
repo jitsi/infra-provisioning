@@ -45,11 +45,11 @@ data "oci_core_route_tables" "private_route_tables" {
 // ============ SUBNET ============
 
 // In a /16 the jigasi subnet is x.y.62.0/25. In a block of any other size it is a fraction of
-// the block (see terraform/vcn-adsubnets): for a /19 at x.y.z.0, z+5.0/25.
+// the block (see terraform/vcn-adsubnets): for a /19 at x.y.z.0, z+5.0/24.
 locals {
   vcn_cidr           = data.oci_core_vcns.vcns.virtual_networks[0].cidr_block
   legacy_layout      = split("/", local.vcn_cidr)[1] == "16"
-  jigasi_subnet_cidr = local.legacy_layout ? format("%s.%s.62.0/25", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 6, 10)
+  jigasi_subnet_cidr = local.legacy_layout ? format("%s.%s.62.0/25", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 5, 5)
 }
 
 resource "oci_core_subnet" "jigasi_subnet" {
