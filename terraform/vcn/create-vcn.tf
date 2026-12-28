@@ -3,8 +3,12 @@ variable "compartment_ocid" {}
 variable "oracle_region" {}
 variable "environment" {}
 variable "vcn_cidr" {}
-variable "public_subnet_cidr" {}
-variable "jvb_subnet_cidr" {}
+variable "public_subnet_cidr" {
+  default = ""
+}
+variable "jvb_subnet_cidr" {
+  default = ""
+}
 variable "vcn_name" {}
 variable "vcn_dns_label" {}
 variable "resource_name_root" {}
@@ -180,10 +184,20 @@ locals {
 
 // ============ SUBNETS ============
 
+// A /16 keeps the fixed layout it has always had. A block of any other size is divided by
+// fractions of the block, so the subnets always fit inside it. For a /19 at x.y.z.0:
+//   z+1.0/24 public, z+2.0/24 public 2 (coturn), z+4.0/26 sip jibri, z+5.0/25 jigasi,
+//   z+8.0/21 JVB, z+16.0/20 NAT
+locals {
+  legacy_layout      = split("/", var.vcn_cidr)[1] == "16"
+  public_subnet_cidr = var.public_subnet_cidr != "" ? var.public_subnet_cidr : (local.legacy_layout ? cidrsubnet(var.vcn_cidr, 8, 1) : cidrsubnet(var.vcn_cidr, 5, 1))
+  jvb_subnet_cidr    = var.jvb_subnet_cidr != "" ? var.jvb_subnet_cidr : cidrsubnet(var.vcn_cidr, 2, 1)
+}
+
 resource "oci_core_subnet" "public_subnet" {
   count               = local.create_subnets ? 1 : 0
   depends_on          = [oci_core_network_security_group.public_network_security_group]
-  cidr_block          = var.public_subnet_cidr
+  cidr_block          = local.public_subnet_cidr
   display_name        = "${var.resource_name_root}-PublicSubnet1"
   dns_label           = "pubsubnet1"
   compartment_id      = var.compartment_ocid
@@ -195,7 +209,7 @@ resource "oci_core_subnet" "public_subnet" {
 resource "oci_core_subnet" "jvb_subnet" {
   count               = local.create_subnets ? 1 : 0
   depends_on          = [oci_core_network_security_group.jvb_network_security_group]
-  cidr_block          = var.jvb_subnet_cidr
+  cidr_block          = local.jvb_subnet_cidr
   display_name        = "${var.resource_name_root}-JVBSubnet64"
   dns_label           = "jvbsubnet64"
   compartment_id      = var.compartment_ocid

@@ -86,8 +86,19 @@ data "oci_core_security_lists" "private_security_list" {
 
 // ============ SUBNETS ============
 
+// A /16 keeps the fixed layout it has always had. A block of any other size is divided by
+// fractions of the block, so the subnets always fit inside it. For a /19 at x.y.z.0:
+//   z+1.0/24 public, z+2.0/24 public 2 (coturn), z+4.0/26 sip jibri, z+5.0/25 jigasi,
+//   z+8.0/21 JVB, z+16.0/20 NAT
+locals {
+  vcn_cidr           = data.oci_core_vcns.vcns.virtual_networks[0].cidr_block
+  legacy_layout      = split("/", local.vcn_cidr)[1] == "16"
+  nat_subnet_cidr    = local.legacy_layout ? format("%s.%s.128.0/18", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 1, 1)
+  coturn_subnet_cidr = local.legacy_layout ? format("%s.%s.2.0/24", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 5, 2)
+}
+
 resource "oci_core_subnet" "nat_subnet" {
-  cidr_block          = format("%s.%s.128.0/18", split(".", data.oci_core_vcns.vcns.virtual_networks[0].cidr_block)[0], split(".", data.oci_core_vcns.vcns.virtual_networks[0].cidr_block)[1])
+  cidr_block          = local.nat_subnet_cidr
   display_name        = "${var.resource_name_root}-NATSubnet"
   dns_label           = "natsubnet"
   compartment_id      = var.compartment_ocid
@@ -99,7 +110,7 @@ resource "oci_core_subnet" "nat_subnet" {
 }
 
 resource "oci_core_subnet" "coturn_subnet" {
-  cidr_block = format("%s.%s.2.0/24", split(".", data.oci_core_vcns.vcns.virtual_networks[0].cidr_block)[0], split(".", data.oci_core_vcns.vcns.virtual_networks[0].cidr_block)[1])
+  cidr_block = local.coturn_subnet_cidr
   display_name = "${var.resource_name_root}-PublicSubnet2"
   dns_label = "publicsubnet2"
   compartment_id = var.compartment_ocid

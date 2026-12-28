@@ -16,7 +16,7 @@
           trim: true
       - string:
           name: VCN_CIDR_ROOT
-          description: "Root for the CIDR. The result cidr will be {{root_cidr}}.0.0/16"
+          description: "Root for the CIDR. The result cidr will be {{root_cidr}}.0.0/16. Leave empty for a cloud whose file sets VPC_IP_SPACE or a full VCN_CIDR"
           trim: true
       - bool:
           name: PROVISION_VCN
