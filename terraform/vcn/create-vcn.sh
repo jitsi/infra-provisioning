@@ -46,6 +46,8 @@ if [ -z "$VCN_DNS_LABEL" ]; then
   exit 203
 fi
 
+[ -z "$PUBLIC_SSH_INGRESS" ] && PUBLIC_SSH_INGRESS="true"
+
 rm -f terraform.tfstate
 
 [ -z "$S3_PROFILE" ] && S3_PROFILE="oracle"
@@ -94,4 +96,5 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="vcn_cidr=$VCN_CIDR"\
   -var="public_subnet_cidr=$PUBLIC_SUBNET_CIDR"\
   -var="jvb_subnet_cidr=$JVB_SUBNET_CIDR"\
+  -var="public_ssh_ingress=$PUBLIC_SSH_INGRESS"\
   $ACTION_POST_PARAMS $TF_POST_PARAMS
