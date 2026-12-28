@@ -9,6 +9,11 @@ variable "public_subnet_cidr" {
 variable "jvb_subnet_cidr" {
   default = ""
 }
+// SSH from anywhere on the public security group. The private security list still allows
+// SSH from the VCN and the ops networks when this is false.
+variable "public_ssh_ingress" {
+  default = true
+}
 variable "vcn_name" {}
 variable "vcn_dns_label" {}
 variable "resource_name_root" {}
@@ -108,6 +113,7 @@ resource "oci_core_network_security_group_security_rule" "public_network_securit
 }
 
 resource "oci_core_network_security_group_security_rule" "public_network_security_group_security_rule_2" {
+    count                     = var.public_ssh_ingress ? 1 : 0
     network_security_group_id = oci_core_network_security_group.public_network_security_group.id
     protocol                  = "6"   //tcp
     direction                 = "INGRESS"
