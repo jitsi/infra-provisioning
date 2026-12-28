@@ -27,6 +27,12 @@ variable "instance_display_name" {}
 variable "instance_shape_config_memory_in_gbs" {}
 variable "instance_shape_config_ocpus" {}
 variable "postinstall_status_file" {}
+variable "connection_ssh_proxy_host" {
+  default = ""
+}
+variable "connection_ssh_proxy_port" {
+  default = "1080"
+}
 variable "disk_in_gbs" {}
 variable "user_data_lib_path" {
   default = "terraform/lib"
@@ -210,6 +216,7 @@ resource "oci_core_instance" "instance" {
 locals {
   private_ip = oci_core_instance.instance.private_ip
   public_ip = oci_core_instance.instance.public_ip
+  ssh_proxy_option = var.connection_ssh_proxy_host == "" ? "" : "-o ProxyCommand='nc -X 5 -x ${var.connection_ssh_proxy_host}:${var.connection_ssh_proxy_port} %h %p'"
 }
 
 resource "oci_dns_rrset" "instance_dns_record_internal" {
@@ -251,6 +258,10 @@ resource "null_resource" "verify_cloud_init" {
       user = var.user
       private_key = file(var.user_private_key_path)
 
+      proxy_scheme = var.connection_ssh_proxy_host == "" ? null : "socks5"
+      proxy_host = var.connection_ssh_proxy_host == "" ? null : var.connection_ssh_proxy_host
+      proxy_port = var.connection_ssh_proxy_host == "" ? null : var.connection_ssh_proxy_port
+
       script_path = "/home/${var.user}/script_%RAND%.sh"
 
       timeout = "10m"
@@ -266,7 +277,7 @@ resource "null_resource" "cloud_init_output" {
   depends_on = [null_resource.verify_cloud_init]
 
   provisioner "local-exec" {
-    command = "ssh -i \"${var.user_private_key_path}\" -o StrictHostKeyChecking=no ${var.user}@${local.private_ip} 'echo hostname: $HOSTNAME, privateIp: ${local.private_ip} - $(cloud-init status)' >> ${var.postinstall_status_file}"
+    command = "ssh -i \"${var.user_private_key_path}\" -o StrictHostKeyChecking=no ${local.ssh_proxy_option} ${var.user}@${local.private_ip} 'echo hostname: $HOSTNAME, privateIp: ${local.private_ip} - $(cloud-init status)' >> ${var.postinstall_status_file}"
   }
   triggers = {
     always_run = "${timestamp()}"
