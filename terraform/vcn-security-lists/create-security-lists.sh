@@ -12,6 +12,8 @@ LOCAL_PATH=$(dirname "${BASH_SOURCE[0]}")
 #pull in cloud-specific variables, e.g. tenancy
 [ -e "$LOCAL_PATH/../../clouds/oracle.sh" ] && . $LOCAL_PATH/../../clouds/oracle.sh
 
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+
 if [ -z "$ORACLE_REGION" ]; then
   echo "No ORACLE_REGION found.  Exiting..."
   exit 203
@@ -82,6 +84,7 @@ fi
 terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="oracle_region=$ORACLE_REGION"\
   -var="tenancy_ocid=$TENANCY_OCID"\
+  -var="internal_cidr=$INTERNAL_CIDR"\
   -var="compartment_ocid=$COMPARTMENT_OCID"\
   -var="environment=$ENVIRONMENT"\
   -var="vcn_name=$VCN_NAME"\

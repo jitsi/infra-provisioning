@@ -46,6 +46,8 @@ fi
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+
 [ -z "$SHAPE" ] && SHAPE="$DEFAULT_NOMAD_POOL_SHAPE"
 [ -z "$SHAPE" ] && SHAPE="$SHAPE_A_1"
 
@@ -78,7 +80,7 @@ if [[ "$POOL_PUBLIC" == "true" ]]; then
   EPHEMERAL_INGRESS_CIDR="0.0.0.0/0"
 else
   POOL_SUBNET_OCID="$NAT_SUBNET_OCID"
-  EPHEMERAL_INGRESS_CIDR="10.0.0.0/8"
+  EPHEMERAL_INGRESS_CIDR="$INTERNAL_CIDR"
 fi
 
 [ -z "$ENCRYPTED_CREDENTIALS_FILE" ] && ENCRYPTED_CREDENTIALS_FILE="$LOCAL_PATH/../../ansible/secrets/ssl-certificates.yml"
@@ -245,6 +247,7 @@ if [ -z "$NOMAD_SECURITY_GROUP_ID" ]; then
   terraform $TF_GLOBALS_CHDIR_SG apply \
     -var="oracle_region=$ORACLE_REGION" \
     -var="tenancy_ocid=$TENANCY_OCID" \
+    -var="internal_cidr=$INTERNAL_CIDR" \
     -var="compartment_ocid=$COMPARTMENT_OCID" \
     -var="vcn_name=$VCN_NAME" \
     -var="resource_name_root=$RESOURCE_NAME_ROOT" \
@@ -292,6 +295,7 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="pool_type=$POOL_TYPE" \
   -var="git_branch=$ORACLE_GIT_BRANCH" \
   -var="tenancy_ocid=$TENANCY_OCID" \
+  -var="internal_cidr=$INTERNAL_CIDR" \
   -var="compartment_ocid=$COMPARTMENT_OCID" \
   -var="resource_name_root=$RESOURCE_NAME_ROOT" \
   -var="public_subnet_ocid=$PUBLIC_SUBNET_OCID" \

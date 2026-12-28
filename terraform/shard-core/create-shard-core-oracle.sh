@@ -47,6 +47,8 @@ resolve_git_mirror_host
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+
 CLOUD_NAME="$ENVIRONMENT-$ORACLE_REGION"
 [ -z "$SHAPE" ] && SHAPE="$DEFAULT_SIGNAL_SHAPE"
 [ -z "$SHAPE" ] && SHAPE="VM.Standard.A1.Flex"
@@ -177,6 +179,7 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="role=$ROLE" \
   -var="git_branch=$ORACLE_GIT_BRANCH" \
   -var="tenancy_ocid=$TENANCY_OCID" \
+  -var="internal_cidr=$INTERNAL_CIDR" \
   -var="compartment_ocid=$COMPARTMENT_OCID" \
   -var="vcn_name=$VCN_NAME" \
   -var="resource_name_root=$RESOURCE_NAME_ROOT" \

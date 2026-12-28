@@ -44,9 +44,16 @@ data "oci_core_route_tables" "private_route_tables" {
 
 // ============ SUBNET ============
 
-// Jigasi subnet ip range will be from x.y.62.0 to x.y.62.127, 128 in total
+// In a /16 the jigasi subnet is x.y.62.0/25. In a block of any other size it is a fraction of
+// the block (see terraform/vcn-adsubnets): for a /19 at x.y.z.0, z+5.0/24.
+locals {
+  vcn_cidr           = data.oci_core_vcns.vcns.virtual_networks[0].cidr_block
+  legacy_layout      = split("/", local.vcn_cidr)[1] == "16"
+  jigasi_subnet_cidr = local.legacy_layout ? format("%s.%s.62.0/25", split(".", local.vcn_cidr)[0], split(".", local.vcn_cidr)[1]) : cidrsubnet(local.vcn_cidr, 5, 5)
+}
+
 resource "oci_core_subnet" "jigasi_subnet" {
-  cidr_block          = format("%s.%s.62.0/25", split(".", data.oci_core_vcns.vcns.virtual_networks[0].cidr_block)[0], split(".", data.oci_core_vcns.vcns.virtual_networks[0].cidr_block)[1])
+  cidr_block          = local.jigasi_subnet_cidr
   display_name        = "${var.resource_name_root}-JigasiSubnet"
   dns_label           = "jigasisubnet"
   compartment_id      = var.compartment_ocid

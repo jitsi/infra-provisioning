@@ -28,15 +28,23 @@ ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 
 # an explicit VCN_CIDR_ROOT wins, then the cloud's VPC_IP_SPACE
 [ -z "$VCN_CIDR_ROOT" ] && VCN_CIDR_ROOT="$VPC_IP_SPACE"
-[ -z "$VCN_CIDR_ROOT" ] && VCN_CIDR_ROOT="10.50"
-[ -z "$VCN_CIDR" ] && VCN_CIDR="$VCN_CIDR_ROOT.0.0/16"
-[ -z "$PUBLIC_SUBNET_CIDR" ] && PUBLIC_SUBNET_CIDR="$VCN_CIDR_ROOT.1.0/24"
-[ -z "$JVB_SUBNET_CIDR" ] && JVB_SUBNET_CIDR="$VCN_CIDR_ROOT.64.0/18"
+# a cloud that is not a /16 sets the whole block as VCN_CIDR and no root;
+# the stack then lays the subnets out inside the block
+[ -z "$VCN_CIDR_ROOT" ] && [ -z "$VCN_CIDR" ] && VCN_CIDR_ROOT="10.50"
+if [ -n "$VCN_CIDR_ROOT" ]; then
+  [ -z "$VCN_CIDR" ] && VCN_CIDR="$VCN_CIDR_ROOT.0.0/16"
+  [ -z "$PUBLIC_SUBNET_CIDR" ] && PUBLIC_SUBNET_CIDR="$VCN_CIDR_ROOT.1.0/24"
+  [ -z "$JVB_SUBNET_CIDR" ] && JVB_SUBNET_CIDR="$VCN_CIDR_ROOT.64.0/18"
+fi
 
 [ -z "$VCN_NAME_ROOT" ] && VCN_NAME_ROOT="$ORACLE_REGION-$ENVIRONMENT"
 VCN_NAME="$VCN_NAME_ROOT-vcn"
 # Should be alfanumeric, start with a letter and have max 15 chars
-[ -z "$VCN_DNS_LABEL" ] && VCN_DNS_LABEL="${ENVIRONMENT//-}${VCN_CIDR_ROOT//.}"
+[ -z "$VCN_DNS_LABEL" ] && [ -n "$VCN_CIDR_ROOT" ] && VCN_DNS_LABEL="${ENVIRONMENT//-}${VCN_CIDR_ROOT//.}"
+if [ -z "$VCN_DNS_LABEL" ]; then
+  echo "No VCN_DNS_LABEL found for VCN_CIDR $VCN_CIDR.  Exiting..."
+  exit 203
+fi
 
 rm -f terraform.tfstate
 

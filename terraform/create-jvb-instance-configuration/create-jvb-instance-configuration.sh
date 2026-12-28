@@ -67,6 +67,8 @@ resolve_git_mirror_host
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+
 [ -z "$ENABLE_E_4" ] && ENABLE_E_4="false"
 [ -z "$ENABLE_E_5" ] && ENABLE_E_5="false"
 [ -z "$ENABLE_E_6" ] && ENABLE_E_6="false"
@@ -214,6 +216,7 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="shard_role=$SHARD_ROLE" \
   -var="git_branch=$ORACLE_GIT_BRANCH" \
   -var="tenancy_ocid=$TENANCY_OCID" \
+  -var="internal_cidr=$INTERNAL_CIDR" \
   -var="compartment_ocid=$COMPARTMENT_OCID" \
   -var="subnet_ocid=$JVB_SUBNET_OCID" \
   -var="private_subnet_ocid=$NAT_SUBNET_OCID" \

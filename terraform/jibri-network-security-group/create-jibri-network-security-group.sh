@@ -29,6 +29,8 @@ fi
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
+[ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+
 VCN_NAME_ROOT="$ORACLE_REGION-$ENVIRONMENT"
 VCN_NAME="$VCN_NAME_ROOT-vcn"
 
@@ -69,6 +71,7 @@ fi
 
 terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="tenancy_ocid=$TENANCY_OCID" \
+  -var="internal_cidr=$INTERNAL_CIDR" \
   -var="compartment_ocid=$COMPARTMENT_OCID" \
   -var="oracle_region=$ORACLE_REGION" \
   -var="vcn_name=$VCN_NAME" \
