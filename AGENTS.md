@@ -74,6 +74,11 @@ ansible  cloud_vpcs  clouds  config  regions  ->  ../infra-customizations/…
 sites                                         ->  ../infra-configuration/sites
 ```
 
+`CUSTOMIZATION_DIRNAME=<directory> scripts/localdev.sh` creates the links for the customizations
+checkout with that name. It does not replace links that exist. The links also go into
+`infra-configuration`, so two customizations repositories need two separate sets of checkouts.
+`scripts/local-ops-agent.sh` and `scripts/create-merged-repos-dir.sh` read the same variable.
+
 Consequences worth knowing before you spend an hour on a confusing failure:
 
 - They are gitignored and not in git, so **a `git worktree` gets none of them** and anything reading
