@@ -62,14 +62,17 @@ export NOMAD_VAR_gitea_hostname="$GITEA_HOSTNAME"
 [ -z "$GITEA_JITSI_MEET_ENVIRONMENTS" ] && GITEA_JITSI_MEET_ENVIRONMENTS="ops-dev ops-prod"
 [ -z "$GITEA_JITSI_MEET_REGION" ] && GITEA_JITSI_MEET_REGION="us-phoenix-1"
 
+[ -z "$GITEA_PRIVATE_REPO" ] && GITEA_PRIVATE_REPO="$(basename "${PRIVATE_CUSTOMIZATIONS_REPO:-infra-customizations-private}" .git)"
+
 if [ -z "$GITEA_REQUIRED_REPOS" ]; then
     if [[ " $GITEA_JITSI_MEET_ENVIRONMENTS " == *" $ENVIRONMENT "* ]] && [ "$ORACLE_REGION" == "$GITEA_JITSI_MEET_REGION" ]; then
-        GITEA_REQUIRED_REPOS='["infra-configuration","infra-provisioning","infra-customizations-private","jitsi-meet"]'
+        GITEA_REQUIRED_REPOS="[\"infra-configuration\",\"infra-provisioning\",\"$GITEA_PRIVATE_REPO\",\"jitsi-meet\"]"
     else
-        GITEA_REQUIRED_REPOS='["infra-configuration","infra-provisioning","infra-customizations-private"]'
+        GITEA_REQUIRED_REPOS="[\"infra-configuration\",\"infra-provisioning\",\"$GITEA_PRIVATE_REPO\"]"
     fi
 fi
 export NOMAD_VAR_required_repos="$GITEA_REQUIRED_REPOS"
+export NOMAD_VAR_private_repos="[\"$GITEA_PRIVATE_REPO\"]"
 
 # Optional overrides (all have sane defaults in the job).
 [ -n "$GITEA_IMAGE_VERSION" ] && export NOMAD_VAR_image_version="$GITEA_IMAGE_VERSION"

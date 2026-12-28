@@ -20,7 +20,8 @@ LOCAL_PATH=$(dirname "${BASH_SOURCE[0]}")
 [ -z "$JOB" ] && JOB="gitea-mirror-$ORACLE_REGION"
 # same default as deploy-nomad-gitea-mirror.sh, and what "auto" derives at boot
 [ -z "$GITEA_HOSTNAME" ] && GITEA_HOSTNAME="$ENVIRONMENT-$ORACLE_REGION-git.jitsi.net"
-[ -z "$PRIVATE_REPO" ] && PRIVATE_REPO="infra-customizations-private"
+[ -e "$LOCAL_PATH/../clouds/all.sh" ] && . "$LOCAL_PATH/../clouds/all.sh"
+[ -z "$PRIVATE_REPO" ] && PRIVATE_REPO="$(basename "${PRIVATE_CUSTOMIZATIONS_REPO:-infra-customizations-private}" .git)"
 [ -z "$PUBLIC_REPO" ] && PUBLIC_REPO="infra-provisioning"
 # Shallow: this runs once per region and a full clone of the private repo takes
 # ~80s against a warm replica. Auth happens at the same point either way.

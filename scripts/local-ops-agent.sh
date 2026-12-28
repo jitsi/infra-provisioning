@@ -7,8 +7,9 @@ LOCAL_PATH=$(dirname "${BASH_SOURCE[0]}")
 [ -z "$OPS_AGENT_VERSION" ] && OPS_AGENT_VERSION="latest"
 [ -z "$VAULT_PASSWORD_FILE" ] && VAULT_PASSWORD_FILE="$LOCAL_PATH/../.vault-password.txt"
 
-[ -z "$ENCRYPTED_ASAP_KEYS_FILE" ] && ENCRYPTED_ASAP_KEYS_FILE="$LOCAL_PATH/../../infra-customizations-private/ansible/secrets/asap-keys.yml"
-[ -z "$ENCRYPTED_JENKINS_FILE" ] && ENCRYPTED_JENKINS_FILE="$LOCAL_PATH/../../infra-customizations-private/ansible/secrets/jenkins.yml"
+[ -z "$CUSTOMIZATION_DIRNAME" ] && CUSTOMIZATION_DIRNAME="infra-customizations-private"
+[ -z "$ENCRYPTED_ASAP_KEYS_FILE" ] && ENCRYPTED_ASAP_KEYS_FILE="$LOCAL_PATH/../../$CUSTOMIZATION_DIRNAME/ansible/secrets/asap-keys.yml"
+[ -z "$ENCRYPTED_JENKINS_FILE" ] && ENCRYPTED_JENKINS_FILE="$LOCAL_PATH/../../$CUSTOMIZATION_DIRNAME/ansible/secrets/jenkins.yml"
 
 set -e
 set -o pipefail
@@ -66,10 +67,10 @@ AWS_DEFAULT_REGION=us-west-2
 EOF
 fi
 
-docker run --env-file $ENVFILE  -v ~/.ssh:/home/jenkins/.ssh \
+docker run --env-file $ENVFILE -e CUSTOMIZATION_DIRNAME="$CUSTOMIZATION_DIRNAME" -v ~/.ssh:/home/jenkins/.ssh \
   -v $LOCAL_DEV_DIR/infra-provisioning:/home/jenkins/infra-provisioning \
   -v $LOCAL_DEV_DIR/infra-configuration:/home/jenkins/infra-configuration \
-  -v $LOCAL_DEV_DIR/infra-customizations-private:/home/jenkins/infra-customizations-private \
+  -v $LOCAL_DEV_DIR/$CUSTOMIZATION_DIRNAME:/home/jenkins/$CUSTOMIZATION_DIRNAME \
   -v ~/.jenkins-oci:/home/jenkins/.oci \
   -v ~/.jenkins-aws:/home/jenkins/.aws \
   -v /var/run/docker.sock:/var/run/docker.sock \
