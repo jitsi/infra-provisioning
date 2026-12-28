@@ -64,6 +64,9 @@ fi
 
 [ -z "$USER_PRIVATE_KEY_PATH" ] && USER_PRIVATE_KEY_PATH="~/.ssh/id_ed25519"
 
+# optional SOCKS5 proxy for the ssh connections to the instance
+[ -z "$CONNECTION_SSH_PROXY_PORT" ] && CONNECTION_SSH_PROXY_PORT="1080"
+
 [ -z "$S3_PROFILE" ] && S3_PROFILE="oracle"
 [ -z "$S3_STATE_BUCKET" ] && S3_STATE_BUCKET="tf-state-$ENVIRONMENT"
 [ -z "$S3_ENDPOINT" ] && S3_ENDPOINT="https://$ORACLE_S3_NAMESPACE.compat.objectstorage.$ORACLE_REGION.oraclecloud.com"
@@ -148,6 +151,8 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="user_private_key_path=$USER_PRIVATE_KEY_PATH" \
   -var="user_public_key_path=$USER_PUBLIC_KEY_PATH" \
   -var="postinstall_status_file=$POSTINSTALL_STATUS_FILE" \
+  -var="connection_ssh_proxy_host=$CONNECTION_SSH_PROXY_HOST" \
+  -var="connection_ssh_proxy_port=$CONNECTION_SSH_PROXY_PORT" \
   -var="ingress_nsg_cidr=$INGRESS_NSG_CIDR" \
   -var="infra_configuration_repo=$INFRA_CONFIGURATION_REPO" \
   -var="infra_customizations_repo=$INFRA_CUSTOMIZATIONS_REPO" \
