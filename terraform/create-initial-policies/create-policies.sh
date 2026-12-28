@@ -19,7 +19,13 @@ fi
 DYNAMIC_GROUP_NAME="$COMPARTMENT_NAME-dynamic-group"
 POLICY_NAME="$COMPARTMENT_NAME-policy"
 
-rm -f terraform.tfstate
+# IAM changes are only accepted in the home region of the tenancy
+[ -z "$ORACLE_HOME_REGION" ] && ORACLE_HOME_REGION="eu-frankfurt-1"
+
+[ -z "$S3_PROFILE" ] && S3_PROFILE="oracle"
+[ -z "$S3_STATE_BUCKET" ] && S3_STATE_BUCKET="tf-state-$COMPARTMENT_NAME"
+[ -z "$S3_ENDPOINT" ] && S3_ENDPOINT="https://$ORACLE_S3_NAMESPACE.compat.objectstorage.$ORACLE_HOME_REGION.oraclecloud.com"
+[ -z "$S3_STATE_KEY" ] && S3_STATE_KEY="$COMPARTMENT_NAME/initial-policies/terraform.tfstate"
 
 
 TERRAFORM_MAJOR_VERSION=$(terraform -v | head -1  | awk '{print $2}' | cut -d'.' -f1)
@@ -32,7 +38,13 @@ else
 fi
 
 # The —reconfigure option disregards any existing configuration, preventing migration of any existing state
-terraform $TF_GLOBALS_CHDIR init $TF_POST_PARAMS
+terraform $TF_GLOBALS_CHDIR init \
+  -backend-config="bucket=$S3_STATE_BUCKET" \
+  -backend-config="key=$S3_STATE_KEY" \
+  -backend-config="region=$ORACLE_HOME_REGION" \
+  -backend-config="profile=$S3_PROFILE" \
+  -backend-config="endpoint=$S3_ENDPOINT" \
+  -reconfigure $TF_POST_PARAMS
 
 [ -z "$ACTION" ] && ACTION="apply"
 
@@ -44,6 +56,7 @@ if [[ "$ACTION" == "import" ]]; then
 fi
 
 terraform $TF_GLOBALS_CHDIR $ACTION \
+  -var="oracle_region=$ORACLE_HOME_REGION" \
   -var="tenancy_ocid=$TENANCY_OCID" \
   -var="compartment_name=$COMPARTMENT_NAME" \
   -var="dynamic_group_name=$DYNAMIC_GROUP_NAME" \
