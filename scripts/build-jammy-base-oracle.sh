@@ -81,6 +81,10 @@ if [ ! -z "$EXISTING_IMAGE_OCID" ]; then
 fi
 
 # addtional bastion configs
+# profile of the OCI config file that packer signs requests with
+[ -z "$ORACLE_CONFIG_PROFILE" ] && ORACLE_CONFIG_PROFILE="${OCI_CLI_PROFILE:-DEFAULT}"
+# optional SOCKS5 proxy for the ssh connection to the build instance
+[ -z "$CONNECTION_SSH_PROXY_PORT" ] && CONNECTION_SSH_PROXY_PORT="1080"
 [ -z "$CONNECTION_SSH_PRIVATE_KEY_FILE" ] && CONNECTION_SSH_PRIVATE_KEY_FILE="~/.ssh/id_ed25519"
 
 # clean custom JammyBase images if limit is exceeded (may fail, but that's OK)
@@ -125,6 +129,9 @@ packer build \
 -var "ansible_deploy_tags=$DEPLOY_TAGS" \
 -var "ansible_skip_tags=failfast" \
 -var "connection_use_private_ip=$CONNECTION_USE_PRIVATE_IP" \
+-var "oracle_config_profile=$ORACLE_CONFIG_PROFILE" \
+-var "connection_ssh_proxy_host=$CONNECTION_SSH_PROXY_HOST" \
+-var "connection_ssh_proxy_port=$CONNECTION_SSH_PROXY_PORT" \
 -var "tag_namespace=$TAG_NAMESPACE" \
 -var "infra_configuration_repo=$INFRA_CONFIGURATION_REPO" \
 -var "infra_customizations_repo=$INFRA_CUSTOMIZATIONS_REPO" \
