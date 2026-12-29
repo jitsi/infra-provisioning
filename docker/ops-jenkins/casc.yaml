@@ -1,4 +1,8 @@
 jenkins:
+  # Most pipelines use `agent any`, which picks the controller when it has a free
+  # executor. The controller has no packer or ansible, and a build there leaves
+  # its credential files in the Jenkins home.
+  numExecutors: 0
   clouds:
     - docker:
         name: "docker"
