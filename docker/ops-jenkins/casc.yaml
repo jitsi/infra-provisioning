@@ -16,6 +16,8 @@ jenkins:
               devicesString: "/dev/fuse"
               securityOptsString: "apparmor=unconfined"
               capabilitiesToAddString: "SYS_ADMIN\nIPC_LOCK"
+              # the group that owns docker.sock on the host; its ID differs per host
+              extraGroupsString: "${DOCKER_GID:-996}"
               # Agents used to bind-mount /home/git, a local mirror kept by the
               # ops-git container, and point GIT_ALTERNATE_OBJECT_DIRECTORIES at it.
               # That is gone: the *_MIRROR_REPO variables below send checkouts to
