@@ -40,6 +40,11 @@ else
     export NOMAD_VAR_environment_type="nonprod"
 fi
 
+# "false" keeps telemetry in the region: without the Vault secret
+# default/alloy/external-auth the task never starts
+[ -z "$ALLOY_ENABLE_EXTERNAL_WRITE" ] && ALLOY_ENABLE_EXTERNAL_WRITE="true"
+export NOMAD_VAR_enable_external_write="$ALLOY_ENABLE_EXTERNAL_WRITE"
+
 sed -e "s/\[JOB_NAME\]/$JOB_NAME/" "$NOMAD_JOB_PATH/alloy.hcl" | nomad job run -var="dc=$NOMAD_DC" -
 
 if [ $? -ne 0 ]; then

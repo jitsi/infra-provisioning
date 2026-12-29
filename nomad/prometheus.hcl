@@ -243,6 +243,7 @@ ${var.custom_relabels}
 ${var.custom_relabels}
 %{~ endif }
 
+%{ if var.enable_remote_write == "true" }
 {{ with secret "secret/default/prometheus/remote_write/${ var.environment_type }" }}
 remote_write:
   - url: "{{ .Data.data.endpoint }}"
@@ -252,6 +253,7 @@ remote_write:
     headers:
       X-Scope-OrgID: "{{ .Data.data.username }}"
 {{ end }}
+%{ endif }
 EOH
     }
 
