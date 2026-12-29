@@ -29,8 +29,9 @@ pipeline {
 
                     // mini-dinstall stores the deb without the epoch; 0 means not published yet
                     def published = sh(returnStdout: true, script: '''#!/bin/bash
+                    . infra-provisioning/clouds/oracle.sh
                     set -e
-                    oci os object list -bn ops-repo --region us-phoenix-1 \
+                    oci os object list -bn ops-repo --region "${DEFAULT_ORACLE_REGION:-us-phoenix-1}" \
                         --prefix "repo/debian/unstable/signal-sidecar_${RELEASE_VERSION}-1_all.deb" \
                         --query 'length(data || `[]`)' --raw-output''').trim()
                     if (published != '0') {

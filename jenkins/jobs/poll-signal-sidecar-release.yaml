@@ -6,6 +6,14 @@
     node: ops-agent
     project-type: freestyle
 
+    # only for clouds/oracle.sh, which has the region of the bucket
+    scm:
+      - git:
+          url: git@github.com:jitsi/infra-customizations.git
+          credentials-id: "video-infra"
+          branches:
+            - "origin/main"
+
     triggers:
       - timed: 'H/15 * * * *'
 
@@ -22,6 +30,8 @@
     builders:
       - shell: |
           #!/bin/bash
+          . clouds/oracle.sh
+          [ -z "$DEFAULT_ORACLE_REGION" ] && DEFAULT_ORACLE_REGION="us-phoenix-1"
           set -eo pipefail
           rm -f release.properties
 
@@ -44,7 +54,7 @@
           cp "$OCI_CLI_KEY_FILE_SRC" ~/.oci/private-key.pem
           # mini-dinstall stores the deb without the epoch
           VERSION=$(echo "$TAG" | sed 's/^v//')
-          PUBLISHED=$(oci os object list -bn ops-repo --region us-phoenix-1 \
+          PUBLISHED=$(oci os object list -bn ops-repo --region "$DEFAULT_ORACLE_REGION" \
               --prefix "repo/debian/unstable/signal-sidecar_$VERSION-1_all.deb" \
               --query 'length(data || `[]`)' --raw-output)
           if [ "$PUBLISHED" != "0" ]; then
