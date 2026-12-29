@@ -43,10 +43,6 @@ pipeline {
                                 terraform/nomad-pool/create-nomad-pool-stack.sh $SSH_USERNAME'''
                             }
                         }
-                        withCredentials([
-                            string(credentialsId: 'jenkins-aws-secret', variable: 'AWS_SECRET_ACCESS_KEY'),
-                            string(credentialsId: 'jenkins-aws-id', variable: 'AWS_ACCESS_KEY_ID')
-                        ]) {
                             sh '''#!/bin/bash
                             set -x
                             . clouds/oracle.sh
@@ -58,7 +54,6 @@ pipeline {
                             export CNAME_VALUE="\${RESOURCE_NAME_ROOT}"
                             scripts/create-oracle-cname-stack.sh
                         '''
-                        }
                     }
                 }
             }
