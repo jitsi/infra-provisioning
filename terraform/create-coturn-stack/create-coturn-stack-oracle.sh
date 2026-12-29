@@ -149,18 +149,15 @@ else
   TF_POST_PARAMS="$LOCAL_PATH"
 fi
 
-if [ -f "$LOCAL_PATH/../../scripts/vault-login.sh" ]; then
-  echo "Performing vault login"
-  [ -z "$VAULT_ENVIRONMENT" ] && VAULT_ENVIRONMENT="ops-prod"
-  . $LOCAL_PATH/../../scripts/vault-login.sh
-  # load OCI TF secrets from vault
-  set +x
-  OLD_AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
-  OLD_AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
-  export AWS_ACCESS_KEY_ID="$(vault kv get -field=access_key -mount=secret jenkins/oci/s3)"
-  export AWS_SECRET_ACCESS_KEY="$(vault kv get -field=secret_key -mount=secret jenkins/oci/s3)"
-  set -x
+# a rotation needs its own AWS key for route53, so it passes the key of the state bucket separately
+set +x
+OLD_AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
+OLD_AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
+if [ -n "$OCI_S3_ACCESS_KEY_ID" ]; then
+  export AWS_ACCESS_KEY_ID="$OCI_S3_ACCESS_KEY_ID"
+  export AWS_SECRET_ACCESS_KEY="$OCI_S3_SECRET_ACCESS_KEY"
 fi
+set -x
 
 # The —reconfigure option disregards any existing configuration, preventing migration of any existing state
 terraform $TF_GLOBALS_CHDIR init \
