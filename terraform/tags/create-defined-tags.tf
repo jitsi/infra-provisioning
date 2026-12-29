@@ -169,6 +169,13 @@ resource "oci_identity_tag" "aws_cloud_name" {
   tag_namespace_id = oci_identity_tag_namespace.eghtjitsi.id
 }
 
+resource "oci_identity_tag" "cloud_name" {
+  #Required
+  description      = "cloud name"
+  name             = "cloud_name"
+  tag_namespace_id = oci_identity_tag_namespace.eghtjitsi.id
+}
+
 resource "oci_identity_tag" "jibri_release_number" {
   #Required
   description      = "Jibri release number"
