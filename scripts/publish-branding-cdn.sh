@@ -60,17 +60,18 @@ EOF
     set -x
 fi
 
+# REPO_URL and DEB_URL hold the repository password, so do not trace the lines that use them
+set +x
 if [ -z "$REPO_URL" ]; then
     REPO_SECRETS_PATH="$LOCAL_PATH/../ansible/secrets/repo.yml"
     [ -z "$VAULT_PASSWORD_FILE" ] && VAULT_PASSWORD_FILE="$LOCAL_PATH/../.vault-password.txt"
 
-    set +x
     REPO_HOST="$(ansible-vault view $REPO_SECRETS_PATH --vault-password $VAULT_PASSWORD_FILE | yq eval ".jitsi_repo_host" -)"
     REPO_USER="$(ansible-vault view $REPO_SECRETS_PATH --vault-password $VAULT_PASSWORD_FILE | yq eval ".jitsi_repo_username" -)"
     REPO_PASSWORD="$(ansible-vault view $REPO_SECRETS_PATH --vault-password $VAULT_PASSWORD_FILE | yq eval ".jitsi_repo_password" -)"
     REPO_URL="https://${REPO_USER}:${REPO_PASSWORD}@${REPO_HOST}/debian/unstable"
-    set -x
 fi
+set -x
 
 #make sure JITSI_MEET_VERSION is the short version
 echo $JITSI_MEET_VERSION | grep -q "1\.0" && JITSI_MEET_VERSION=$(echo $JITSI_MEET_VERSION | cut -d'.' -f3 | cut -d'-' -f1)
@@ -83,7 +84,9 @@ BRANDING_FULL_VERSION="1.0.${BRANDING_COMPLETE_VERSION}-1"
 #now do the branding
 VERSION_PREFIX=`echo "${BRANDING_NAME}_" | sed -r 's/-+//g'`
 DEB_FILENAME="${BRANDING_NAME}_${BRANDING_FULL_VERSION}_all.deb"
+set +x
 DEB_URL="$REPO_URL/$DEB_FILENAME"
+set -x
 
 #temp folder to extract to
 DEB_PATH="./publish_branding_cdn/$BRANDING_COMPLETE_VERSION"
@@ -94,7 +97,9 @@ DEB_PATH="./publish_branding_cdn/$BRANDING_COMPLETE_VERSION"
 
 pushd $DEB_PATH
 
+set +x
 curl -fsS --retry 5 --retry-delay 10 --retry-all-errors -O $DEB_URL
+set -x
 
 dpkg -x $DEB_FILENAME .
 
