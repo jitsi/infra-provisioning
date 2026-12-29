@@ -3,7 +3,7 @@ ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 
 
-FROM  --platform=$TARGETPLATFORM jenkins/agent:bookworm-jdk25
+FROM  --platform=$TARGETPLATFORM jenkins/agent:trixie-jdk25
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 ARG DOCKER_GID=996
@@ -16,9 +16,10 @@ RUN mkdir /home/jenkins/.docker
 COPY ./docker-config.json /home/jenkins/.docker/config.json
 
 USER root
-RUN apt-get update && apt-get -y install procps dnsutils \
+# "docker.io-" keeps out the docker packages of Debian, which conflict with docker-ce below
+RUN apt-get update && apt-get -y install procps bind9-dnsutils \
   jq python3-pip python3-venv rsync wget curl gpg unzip zip git python-is-python3 maven xvfb imagemagick s3cmd s3fs mini-dinstall \
-  sudo devscripts dpkg-dev amazon-ecr-credential-helper netcat-openbsd rclone
+  sudo devscripts dpkg-dev amazon-ecr-credential-helper netcat-openbsd rclone docker.io-
 # Install python tooling (ansible, oci-cli, awscli, jenkins-job-builder, ...) into an
 # isolated virtualenv instead of the system interpreter (PEP 668 / --break-system-packages).
 # --system-site-packages keeps access to apt-provided python modules.
@@ -35,7 +36,7 @@ RUN echo "%jenkins ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/jenkins
 RUN wget -O- https://apt.releases.hashicorp.com/gpg | \
     gpg --dearmor | \
     tee /usr/share/keyrings/hashicorp-archive-keyring.gpg
-RUN echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com bookworm main" | \
+RUN echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com trixie main" | \
     tee /etc/apt/sources.list.d/hashicorp.list
 RUN apt-get update && apt-get -y install packer nomad nomad-pack vault consul && rm /etc/apt/sources.list.d/hashicorp.list
 RUN if [ "$TARGETPLATFORM" = "linux/amd64" ]; then ARCHITECTURE="amd64"; elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then ARCHITECTURE="arm64"; else ARCHITECTURE="amd64"; fi \
@@ -56,16 +57,11 @@ RUN wget -O- https://download.docker.com/linux/debian/gpg | \
     gpg --dearmor | \
     tee /usr/share/keyrings/docker-archive-keyring.gpg
 RUN if [ "$TARGETPLATFORM" = "linux/amd64" ]; then ARCHITECTURE="amd64"; elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then ARCHITECTURE="arm64"; else ARCHITECTURE="amd64"; fi \
-    && echo $ARCHITECTURE && echo "deb [signed-by=/usr/share/keyrings/docker-archive-keyring.gpg arch=$ARCHITECTURE] https://download.docker.com/linux/debian bookworm stable" | \
+    && echo $ARCHITECTURE && echo "deb [signed-by=/usr/share/keyrings/docker-archive-keyring.gpg arch=$ARCHITECTURE] https://download.docker.com/linux/debian trixie stable" | \
     tee /etc/apt/sources.list.d/docker.list && apt-get update
 
-RUN wget -qO - https://download.jitsi.org/jitsi-key.gpg.key | gpg --dearmour > /etc/apt/trusted.gpg.d/jitsi.gpg && \
-    echo "deb https://download.jitsi.org unstable/" > /etc/apt/sources.list.d/jitsi.list && \
-    apt-get update && \
-    apt-get -y install jitsi-autoscaler-sidecar
-
 RUN apt-get -y install docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-buildx-plugin binfmt-support qemu-user-static
-RUN usermod -a -G docker jenkins && usermod -a -G $DOCKER_GID jenkins && usermod -a -G jitsi jenkins
+RUN usermod -a -G docker jenkins && usermod -a -G $DOCKER_GID jenkins
 
 RUN mkdir -p /opt/jitsi && git clone https://github.com/jitsi/jitsi-autoscaler-sidecar.git /opt/jitsi/jitsi-autoscaler-sidecar \
     && cd /opt/jitsi/jitsi-autoscaler-sidecar && npm install && npm run build
