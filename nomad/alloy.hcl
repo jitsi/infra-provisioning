@@ -19,6 +19,19 @@ variable "alloy_loki_hostname" {
   type = string
 }
 
+variable "enable_external_write" {
+  type = bool
+  description = "also send logs, metrics and traces to the external endpoints; needs the Vault secret default/alloy/external-auth"
+  default = true
+}
+
+locals {
+  loki_receivers    = concat(["loki.write.internal.receiver"], var.enable_external_write ? ["loki.write.external.receiver"] : [])
+  metrics_receivers = concat(["prometheus.remote_write.default.receiver"], var.enable_external_write ? ["prometheus.remote_write.external.receiver"] : [])
+  log_exporters     = concat(["otelcol.exporter.otlphttp.loki.input"], var.enable_external_write ? ["otelcol.exporter.loki.external_loki.input"] : [])
+  trace_exporters   = concat(["otelcol.exporter.otlphttp.tempo.input"], var.enable_external_write ? ["otelcol.exporter.otlphttp.external_tempo.input"] : [])
+}
+
 job "[JOB_NAME]" {
   datacenters = ["${var.dc}"]
   type        = "service"
@@ -174,7 +187,7 @@ loki.source.api "vector" {
     listen_address = "0.0.0.0"
     listen_port    = 3100
   }
-  forward_to = [loki.write.internal.receiver, loki.write.external.receiver]
+  forward_to = [${join(", ", local.loki_receivers)}]
 }
 
 // Internal Loki writer (for logs received via Loki push API from Vector)
@@ -204,7 +217,7 @@ otelcol.processor.batch "default" {
   output {
     logs    = [otelcol.processor.transform.loki_namespace.input]
     metrics = [otelcol.exporter.prometheus.default.input]
-    traces  = [otelcol.exporter.otlphttp.tempo.input, otelcol.exporter.otlphttp.external_tempo.input]
+    traces  = [${join(", ", local.trace_exporters)}]
   }
 }
 
@@ -233,7 +246,7 @@ otelcol.processor.transform "loki_namespace" {
     ]
   }
   output {
-    logs = [otelcol.exporter.otlphttp.loki.input, otelcol.exporter.loki.external_loki.input]
+    logs = [${join(", ", local.log_exporters)}]
   }
 }
 
@@ -255,7 +268,7 @@ otelcol.exporter.otlphttp "tempo" {
 
 // Export metrics to Prometheus via remote write through internal LB
 otelcol.exporter.prometheus "default" {
-  forward_to = [prometheus.remote_write.default.receiver, prometheus.remote_write.external.receiver]
+  forward_to = [${join(", ", local.metrics_receivers)}]
 }
 
 prometheus.remote_write "default" {
@@ -264,6 +277,7 @@ prometheus.remote_write "default" {
   }
 }
 
+%{ if var.enable_external_write }
 // --- External endpoints (Grafana Cloud) sourced from Vault ---
 [[ with secret "secret/default/alloy/external-auth" ]]
 // Auth for external Tempo
@@ -316,6 +330,7 @@ prometheus.remote_write "external" {
   }
 }
 [[ end ]]
+%{ endif }
 EOF
       }
 

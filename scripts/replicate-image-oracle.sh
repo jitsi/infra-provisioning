@@ -252,6 +252,8 @@ fi
 INITIAL_SLEEP=600
 SLEEP_INTERVAL=60
 SLEEP_MAX=3600
+# OCI export time varies a lot: 13 and 80 minutes for two builds of the same image type
+EXPORT_SLEEP_MAX=6600
 
 if ($EXPORT_IMAGE); then
   EXPORT_IMAGE_STATE_JSON=$(oci compute image export to-object --image-id "$IMAGE_OCID" --namespace "$NAMESPACE" --bucket-name "$BUCKET_NAME" --region="$EXPORT_ORACLE_REGION" --name "$IMAGE_NAME")
@@ -284,7 +286,7 @@ if ($EXPORT_IMAGE); then
         WORK_REQUEST_STATUS="IN_PROGRESS"
       fi
 
-      if [[ $ST -ge $SLEEP_MAX ]]; then
+      if [[ $ST -ge $EXPORT_SLEEP_MAX ]]; then
         echo "Exporting takes too long. Exiting.."
         exit 3
       fi

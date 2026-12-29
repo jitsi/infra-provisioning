@@ -63,8 +63,9 @@ job "[JOB_NAME]" {
     }
 
     network {
+      mode = var.registry_mode == "registry" ? "bridge" : "host"
       port "http" {
-        to = 5000
+        to = var.registry_mode == "registry" ? 8080 : 5000
       }
       port "debug" {
         to = 5001
@@ -102,6 +103,17 @@ job "[JOB_NAME]" {
           interval = "10s"
           timeout  = "2s"
         }
+        dynamic "check" {
+          for_each = var.registry_mode == "registry" ? [1] : []
+          content {
+            name     = "proxy"
+            type     = "http"
+            port     = "http"
+            path     = "/v2/"
+            interval = "10s"
+            timeout  = "2s"
+          }
+        }
       }
 
       vault {
@@ -119,10 +131,8 @@ job "[JOB_NAME]" {
       env {
         REGISTRY_LOG_LEVEL="info"
         REGISTRY_HTTP_HOST="https://${var.registry_hostname}"
-        // REGISTRY_AUTH =
-        // REGISTRY_AUTH = "htpasswd"
-        // REGISTRY_AUTH_HTPASSWD_PATH  = "/secrets/auth-htpasswd"
-        // REGISTRY_AUTH_HTPASSWD_REALM = "Registry"
+        # in registry mode only the proxy may reach the registry, or a client could skip the login
+        REGISTRY_HTTP_ADDR = var.registry_mode == "registry" ? "127.0.0.1:5000" : ":5000"
         REGISTRY_HTTP_SECRET = "registrysecret"
         REGISTRY_HTTP_DEBUG_ADDR = ":5001"
         REGISTRY_HTTP_DEBUG_PROMETHEUS_ENABLED = "true"
@@ -178,16 +188,19 @@ REGISTRY_REDIS_DB="${var.registry_redis_db}"
         env = true
       }
 
-//       template {
-//         change_mode = "noop"
-//         destination = "/secrets/auth-htpasswd"
-
-//         data = <<EOH
-// {{- with secret "secret/default/docker-registry/htpasswd" }}
-// {{ .Data.data.username }}:{{ .Data.data.password }}
-// {{ end -}}
-// EOH
-//       }
+      # The proxy cannot read this itself: the tasks of a job share one Vault identity, so two tasks
+      # that use Vault take away each other's access.
+      dynamic "template" {
+        for_each = var.registry_mode == "registry" ? [1] : []
+        content {
+          destination = "${NOMAD_ALLOC_DIR}/htpasswd"
+          perms       = "644"
+          change_mode = "noop"
+          data        = <<EOF
+{{ with secret "secret/default/docker-registry/push-login" }}{{ .Data.data.htpasswd }}{{ end }}
+EOF
+        }
+      }
 
       // eventually decide if this is going to be a volume mount or a bucket
       // volume_mount {
@@ -201,6 +214,57 @@ REGISTRY_REDIS_DB="${var.registry_redis_db}"
         memory = 4096
       }
 
+    }
+
+    # The htpasswd login of the registry also applies to pulls, so the proxy asks for one on writes only.
+    dynamic "task" {
+      for_each = var.registry_mode == "registry" ? [1] : []
+      labels   = ["registry-proxy"]
+
+      content {
+        driver         = "docker"
+        shutdown_delay = "10s"
+
+        config {
+          image   = "nginx:1.30.9-alpine"
+          ports   = ["http"]
+          volumes = ["local/nginx.conf:/etc/nginx/nginx.conf"]
+        }
+
+        template {
+          destination = "local/nginx.conf"
+          data        = <<EOF
+user nginx;
+events {}
+http {
+  access_log /dev/stdout combined;
+  error_log /dev/stderr;
+  client_max_body_size 0;
+  server {
+    listen 8080;
+    location / {
+      limit_except GET {
+        auth_basic "Registry";
+        auth_basic_user_file /alloc/htpasswd;
+      }
+      proxy_pass http://127.0.0.1:5000;
+      proxy_http_version 1.1;
+      proxy_request_buffering off;
+      proxy_buffering off;
+      proxy_read_timeout 900s;
+      proxy_set_header Host $http_host;
+      proxy_set_header Authorization "";
+    }
+  }
+}
+EOF
+        }
+
+        resources {
+          cpu    = 256
+          memory = 128
+        }
+      }
     }
   }
 }
