@@ -31,7 +31,7 @@ fi
 if [ ! -z "$DOCKER_IMAGE_HOST" ]; then
     export NOMAD_VAR_docker_image_host="$DOCKER_IMAGE_HOST"
 else
-    export NOMAD_VAR_docker_image_host="ops-prod-us-phoenix-1-registry.jitsi.net"
+    export NOMAD_VAR_docker_image_host="${DOCKER_REGISTRY_INTERNAL:-ops-prod-us-ashburn-1-registry.jitsi.net}"
 fi
 
 if [ ! -z "$NOTIFICATION_EMAIL" ]; then
