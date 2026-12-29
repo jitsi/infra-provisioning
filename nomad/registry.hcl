@@ -188,6 +188,20 @@ REGISTRY_REDIS_DB="${var.registry_redis_db}"
         env = true
       }
 
+      # The proxy cannot read this itself: the tasks of a job share one Vault identity, so two tasks
+      # that use Vault take away each other's access.
+      dynamic "template" {
+        for_each = var.registry_mode == "registry" ? [1] : []
+        content {
+          destination = "${NOMAD_ALLOC_DIR}/htpasswd"
+          perms       = "644"
+          change_mode = "noop"
+          data        = <<EOF
+{{ with secret "secret/default/docker-registry/push-login" }}{{ .Data.data.htpasswd }}{{ end }}
+EOF
+        }
+      }
+
       // eventually decide if this is going to be a volume mount or a bucket
       // volume_mount {
       //   volume      = "registry"
@@ -211,24 +225,10 @@ REGISTRY_REDIS_DB="${var.registry_redis_db}"
         driver         = "docker"
         shutdown_delay = "10s"
 
-        vault {
-          change_mode = "noop"
-        }
-
         config {
           image   = "nginx:1.30.9-alpine"
           ports   = ["http"]
           volumes = ["local/nginx.conf:/etc/nginx/nginx.conf"]
-        }
-
-        template {
-          destination = "secrets/htpasswd"
-          # the nginx workers do not run as root
-          perms       = "644"
-          change_mode = "restart"
-          data        = <<EOF
-{{ with secret "secret/default/registry-proxy/push-login" }}{{ .Data.data.htpasswd }}{{ end }}
-EOF
         }
 
         template {
@@ -245,7 +245,7 @@ http {
     location / {
       limit_except GET {
         auth_basic "Registry";
-        auth_basic_user_file /secrets/htpasswd;
+        auth_basic_user_file /alloc/htpasswd;
       }
       proxy_pass http://127.0.0.1:5000;
       proxy_http_version 1.1;
