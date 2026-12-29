@@ -5,10 +5,9 @@
 # the instance pool, reconfiguring to allow a remesh, then scaling back down
 #
 # Every haproxy pool in the environment is doubled in one step, so the scale up
-# first checks that each of them is RUNNING at its full size and that OCI
-# reports no shortage of host capacity for any of them (pool.py check_capacity;
-# a report that cannot be read does not count), and resizes none if any check
-# fails. A region with no capacity would otherwise leave the other
+# first checks that each of them is RUNNING at its full size and that OCI has
+# the host capacity for all of them (pool.py check_capacity), and resizes none
+# if any check fails. A region with no capacity would otherwise leave the other
 # regions doubled, with new haproxies in service, for as long as the shortage
 # lasts. The waits on the pools time out for the same reason.
 #   SKIP_CAPACITY_CHECK=true   scale up without the capacity check
