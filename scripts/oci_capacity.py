@@ -185,7 +185,7 @@ def assign_fault_domains(capacity, placement_ads, current=None):
             candidates = [fd for fd in usable if fd not in taken]
             preferred = [fd for fd in candidates if fd not in used_names]
             choice = sorted(preferred or candidates,
-                            key=lambda fd: (-fds[fd]['available_count'], fd))[0]
+                            key=lambda fd: (-(fds[fd]['available_count'] or 0), fd))[0]
             assignment[idx] = choice
             taken.add(choice)
             used_names.add(choice)
