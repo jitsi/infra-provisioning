@@ -98,6 +98,17 @@ provider "oci" {
   tenancy_ocid = var.tenancy_ocid
 }
 
+variable "dns_region" {
+  description = "Region whose endpoint serves DNS requests. Empty: the region of the stack."
+  default = ""
+}
+
+provider "oci" {
+  alias = "dns"
+  region = var.dns_region != "" ? var.dns_region : var.oracle_region
+  tenancy_ocid = var.tenancy_ocid
+}
+
 terraform {
   backend "s3" {
     skip_region_validation = true
@@ -761,6 +772,7 @@ locals {
 }
 
 resource "oci_dns_rrset" "consul_dns_record" {
+  provider = oci.dns
   zone_name_or_id = var.dns_zone_name
   domain = var.dns_name
   rtype = "A"
@@ -774,6 +786,7 @@ resource "oci_dns_rrset" "consul_dns_record" {
 }
 
 resource "oci_dns_rrset" "consul_dns_rrset_a" {
+  provider = oci.dns
   compartment_id = var.dns_compartment_ocid
   zone_name_or_id = var.dns_zone_name
   domain = join(".",[join("-", [var.resource_name_root, "a"]),var.dns_zone_name])
@@ -786,6 +799,7 @@ resource "oci_dns_rrset" "consul_dns_rrset_a" {
    }
 }
 resource "oci_dns_rrset" "consul_dns_rrset_b" {
+  provider = oci.dns
   compartment_id = var.dns_compartment_ocid
   zone_name_or_id = var.dns_zone_name
   domain = join(".",[join("-", [var.resource_name_root, "b"]),var.dns_zone_name])
@@ -798,6 +812,7 @@ resource "oci_dns_rrset" "consul_dns_rrset_b" {
    }
 }
 resource "oci_dns_rrset" "consul_dns_rrset_c" {
+  provider = oci.dns
   compartment_id = var.dns_compartment_ocid
   zone_name_or_id = var.dns_zone_name
   domain = join(".",[join("-", [var.resource_name_root, "c"]),var.dns_zone_name])
