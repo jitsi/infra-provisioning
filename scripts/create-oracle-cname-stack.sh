@@ -56,6 +56,13 @@ if [ -n "$EXISTING_CNAME" ]; then
     fi
 fi
 
+if ! aws sts get-caller-identity > /dev/null 2>&1; then
+    echo "CNAME ${CNAME_VALUE}.${CNAME_DNS_ZONE_DOMAIN_NAME} must point to ${CNAME_TARGET} (now: ${EXISTING_CNAME:-no record}), and there are no AWS credentials here to set it."
+    echo "Set it from a machine that has them:"
+    echo "  ENVIRONMENT=${ENVIRONMENT} STACK_NAME=${STACK_NAME} CNAME_VALUE=${CNAME_VALUE} CNAME_TARGET=${CNAME_TARGET} scripts/create-oracle-cname-stack.sh"
+    exit 213
+fi
+
 CF_TEMPLATE_YAML="$LOCAL_PATH/../templates/oracle-cname.template"
 
 describe_stack=$(aws cloudformation describe-stacks --region "$AZ_REGION" --stack-name "$STACK_NAME")
