@@ -41,6 +41,7 @@ NOMAD_JOB_PATH="$LOCAL_PATH/../nomad"
 NOMAD_DC="$ENVIRONMENT-$ORACLE_REGION"
 export NOMAD_VAR_loki_hostname="${LOKI_HOSTNAME}"
 export NOMAD_VAR_oracle_s3_namespace="$ORACLE_S3_NAMESPACE"
+[ -n "$DEFAULT_DNS_ZONE_NAME" ] && export NOMAD_VAR_internal_dns_zone="$DEFAULT_DNS_ZONE_NAME"
 JOB_NAME="loki-$ORACLE_REGION"
 
 sed -e "s/\[JOB_NAME\]/$JOB_NAME/" "$NOMAD_JOB_PATH/loki-cluster.hcl" | nomad job run -var="dc=$NOMAD_DC" -
