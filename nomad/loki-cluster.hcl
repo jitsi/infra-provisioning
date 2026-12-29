@@ -10,10 +10,6 @@ variable "oracle_s3_namespace" {
   type = string
 }
 
-variable "oracle_s3_credentials" {
-  type = string
-}
-
 variable "internal_dns_zone" {
   type = string
   default = "oracle.infra.jitsi.net"
@@ -75,6 +71,9 @@ job "[JOB_NAME]" {
       task "loki" {
         driver = "docker"
         user = "root"
+        vault {
+          change_mode = "restart"
+        }
         config {
           network_mode = "host"
           image = "grafana/loki:3.6.19"
@@ -154,7 +153,11 @@ job "[JOB_NAME]" {
       active_index_directory: /loki/data/tsdb-index
       cache_location: /loki/data/tsdb-cache
     aws:
-      s3: s3://${var.oracle_s3_credentials}@${var.oracle_s3_namespace}.compat.objectstorage.{{ env "meta.cloud_region" }}.oraclecloud.com/loki-{{ env "meta.environment" }}
+      bucketnames: loki-{{ env "meta.environment" }}
+{{ with secret "secret/default/loki/s3" }}
+      access_key_id: {{ .Data.data.access_key }}
+      secret_access_key: {{ .Data.data.secret_key }}
+{{ end }}
       region: {{ env "meta.cloud_region" }}
       endpoint: https://${var.oracle_s3_namespace}.compat.objectstorage.{{ env "meta.cloud_region" }}.oraclecloud.com:443
       s3forcepathstyle: true
