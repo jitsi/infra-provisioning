@@ -190,21 +190,16 @@ pipeline {
                 script {
                     dir('infra-provisioning') {
                         sshagent(credentials: ['ssh-ubuntu']) {
-                            withCredentials([
-                                string(credentialsId: 'jenkins-aws-secret', variable: 'AWS_SECRET_ACCESS_KEY'),
-                                string(credentialsId: 'jenkins-aws-id', variable: 'AWS_ACCESS_KEY_ID')
-                            ]) {
-                                if (!env.SHARD_NUMBERS) {
-                                    def shard_count=env.SHARD_COUNT
-                                    if (!shard_count) {
-                                        shard_count = 1
-                                    }
-                                    shard_numbers=generateShardNumbers(env.ENVIRONMENT, shard_count)
-                                } else {
-                                    shard_numbers=env.SHARD_NUMBERS
+                            if (!env.SHARD_NUMBERS) {
+                                def shard_count=env.SHARD_COUNT
+                                if (!shard_count) {
+                                    shard_count = 1
                                 }
-                                print "New Shard Numbers: ${shard_numbers}"
+                                shard_numbers=generateShardNumbers(env.ENVIRONMENT, shard_count)
+                            } else {
+                                shard_numbers=env.SHARD_NUMBERS
                             }
+                            print "New Shard Numbers: ${shard_numbers}"
                         }
                     }
                 }
