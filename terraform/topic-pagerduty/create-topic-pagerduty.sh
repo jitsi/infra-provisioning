@@ -27,10 +27,20 @@ if [ -z "$NOTIFICATION_EMAIL" ]; then
   exit 203
 fi
 
+[ -z "$ENCRYPTED_PAGERDUTY_FILE" ] && ENCRYPTED_PAGERDUTY_FILE="$LOCAL_PATH/../../ansible/secrets/pagerduty.yml"
+[ -z "$VAULT_PASSWORD_FILE" ] && VAULT_PASSWORD_FILE="$LOCAL_PATH/../../.vault-password.txt"
+
+set +x
+if [ -z "$ORACLE_PAGERDUTY_ENDPOINT" ] && [ -f "$ENCRYPTED_PAGERDUTY_FILE" ]; then
+  ORACLE_PAGERDUTY_ENDPOINT=$(ansible-vault view "$ENCRYPTED_PAGERDUTY_FILE" --vault-password "$VAULT_PASSWORD_FILE" | yq eval '.oracle_pagerduty_endpoint // ""' -)
+fi
+
 if [ -z "$ORACLE_PAGERDUTY_ENDPOINT" ]; then
   echo "No ORACLE_PAGERDUTY_ENDPOINT found. Exiting..."
   exit 204
 fi
+export TF_VAR_pagerduty_endpoint="$ORACLE_PAGERDUTY_ENDPOINT"
+set -x
 
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
@@ -73,6 +83,5 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="compartment_ocid=$COMPARTMENT_OCID" \
   -var="environment_type=$ENVIRONMENT_TYPE" \
   -var="tag_namespace=$TAG_NAMESPACE" \
-  -var="pagerduty_endpoint=$ORACLE_PAGERDUTY_ENDPOINT" \
   -var="email=$NOTIFICATION_EMAIL" \
   $ACTION_POST_PARAMS $TF_POST_PARAMS

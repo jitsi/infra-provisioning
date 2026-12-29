@@ -11,7 +11,9 @@ variable "tag_namespace" {
 variable "notification_topic_description" {
     default = "Health notifications"
 }
-variable "pagerduty_endpoint" {}
+variable "pagerduty_endpoint" {
+    sensitive = true
+}
 variable "email" {}
 
 locals {
