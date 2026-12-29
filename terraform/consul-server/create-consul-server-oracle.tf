@@ -48,6 +48,10 @@ variable "ocpus" {}
 variable "ingress_cidrs" {
   type = list(string)
 }
+variable "lb_ingress_cidrs" {
+  type = list(string)
+  default = []
+}
 variable "certificate_certificate_name" {}
 variable "certificate_ca_certificate" {}
 variable "certificate_private_key" {}
@@ -88,9 +92,8 @@ locals {
     }
 }
 
-variable "internal_cidrs" {
-  type = list(string)
-  default = ["10.0.0.0/8"]
+locals {
+  lb_ingress_cidrs = length(var.lb_ingress_cidrs) > 0 ? var.lb_ingress_cidrs : var.ingress_cidrs
 }
 
 provider "oci" {
@@ -142,7 +145,7 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_egress
 }
 
 resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingress_consul_web" {
-  for_each = toset(var.ingress_cidrs)
+  for_each = toset(local.lb_ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
@@ -237,7 +240,7 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingres
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_tcp" {
-  for_each = toset(var.internal_cidrs)
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
@@ -253,7 +256,7 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_udp" {
-  for_each = toset(var.internal_cidrs)
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "17"
