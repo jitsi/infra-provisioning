@@ -17,6 +17,7 @@ maven-plugin
 nomad
 parameterized-trigger
 plain-credentials
+oidc-provider
 slack
 ssh-agent
 ssh-credentials
