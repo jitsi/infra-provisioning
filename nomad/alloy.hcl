@@ -294,6 +294,7 @@ otelcol.exporter.loki "external_loki" {
 loki.write "external" {
   endpoint {
     url = "[[ index .Data.data "${var.environment_type}-01-oci-logs-url" ]]"
+    tenant_id = "[[ index .Data.data "meetings-oci-hosts-${var.environment_type}-01-oci-logs-tenant" ]]"
     basic_auth {
       username = "[[ index .Data.data "meetings-oci-hosts-${var.environment_type}-01-oci-logs-username" ]]"
       password = "[[ index .Data.data "meetings-oci-hosts-${var.environment_type}-01-oci-logs-password" ]]"
@@ -311,10 +312,10 @@ otelcol.exporter.otlphttp "external_tempo" {
     endpoint = "[[ index .Data.data "${var.environment_type}-01-oci-traces-url" | regexReplaceAll "/v1/traces$" "" ]]"
     auth     = otelcol.auth.basic.external_tempo.handler
     // The OCI o11y Tempo gateway is multi-tenant and rejects pushes without a
-    // tenant header ("no org id" 503). Same convention as prometheus.hcl:
-    // X-Scope-OrgID == the OCI username.
+    // tenant header ("no org id" 503). The username is a rotated credential,
+    // so it is not the tenant.
     headers = {
-      "X-Scope-OrgID" = "[[ index .Data.data "meetings-oci-hosts-${var.environment_type}-01-oci-traces-username" ]]",
+      "X-Scope-OrgID" = "[[ index .Data.data "meetings-oci-hosts-${var.environment_type}-01-oci-traces-tenant" ]]",
     }
   }
 }
@@ -323,6 +324,9 @@ otelcol.exporter.otlphttp "external_tempo" {
 prometheus.remote_write "external" {
   endpoint {
     url = "[[ index .Data.data "${var.environment_type}-01-oci-metrics-url" ]]"
+    headers = {
+      "X-Scope-OrgID" = "[[ index .Data.data "meetings-oci-hosts-${var.environment_type}-01-oci-metrics-tenant" ]]",
+    }
     basic_auth {
       username = "[[ index .Data.data "meetings-oci-hosts-${var.environment_type}-01-oci-metrics-username" ]]"
       password = "[[ index .Data.data "meetings-oci-hosts-${var.environment_type}-01-oci-metrics-password" ]]"
