@@ -36,13 +36,8 @@ pipeline {
                 script {
                     echo 'set state on shards'
                     dir('infra-provisioning') {
-                        withCredentials([
-                            string(credentialsId: 'jenkins-aws-secret', variable: 'AWS_SECRET_ACCESS_KEY'),
-                            string(credentialsId: 'jenkins-aws-id', variable: 'AWS_ACCESS_KEY_ID')                            
-                        ]) {
-                          sshagent (credentials: ['ssh-ubuntu']) {
-                            reconfigureShardStates()
-                          }
+                        sshagent (credentials: ['ssh-ubuntu']) {
+                          reconfigureShardStates()
                         }
                     }
                 }

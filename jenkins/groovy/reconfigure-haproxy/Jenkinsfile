@@ -38,13 +38,8 @@ pipeline {
                     echo 'haproxy reload'
                     dir('infra-provisioning') {
                       lock("haproxy-state-${env.ENVIRONMENT}") {
-                        withCredentials([
-                            string(credentialsId: 'jenkins-aws-secret', variable: 'AWS_SECRET_ACCESS_KEY'),
-                            string(credentialsId: 'jenkins-aws-id', variable: 'AWS_ACCESS_KEY_ID')                            
-                        ]) {
-                          sshagent (credentials: ['ssh-ubuntu']) {
-                            reloadHaproxy()
-                          }
+                        sshagent (credentials: ['ssh-ubuntu']) {
+                          reloadHaproxy()
                         }
                       }
                     }
