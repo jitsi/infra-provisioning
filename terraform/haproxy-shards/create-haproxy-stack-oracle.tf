@@ -29,6 +29,11 @@ variable "ocpus" {}
 variable "public_subnet_ocid" {}
 variable "private_subnet_ocid" {}
 variable "instance_pool_size" {}
+# the backend set, path route, pool attachment and alarms of the shard websocket proxy (port 8089)
+variable "websocket_backend_enabled" {
+  type = bool
+  default = true
+}
 variable "instance_pool_name" {}
 variable "dns_name" {}
 variable "dns_zone_name" {}
@@ -227,6 +232,7 @@ resource "oci_load_balancer_backend_set" "oci_load_balancer_bs" {
 }
 
 resource "oci_load_balancer_backend_set" "websocket_load_balancer_bs" {
+  count = var.websocket_backend_enabled ? 1 : 0
   load_balancer_id = oci_load_balancer.oci_load_balancer.id
   name = "WebSocketLBBS"
   policy = "ROUND_ROBIN"
@@ -316,11 +322,12 @@ resource "oci_load_balancer_hostname" "signal_api_hostnames" {
 }
 
 resource "oci_load_balancer_path_route_set" "websocket_path_route_set" {
+  count = var.websocket_backend_enabled ? 1 : 0
   load_balancer_id = oci_load_balancer.oci_load_balancer.id
   name = "WebSocketPathRouteSet"
 
   path_routes {
-    backend_set_name = oci_load_balancer_backend_set.websocket_load_balancer_bs.name
+    backend_set_name = oci_load_balancer_backend_set.websocket_load_balancer_bs[0].name
     path = "/v1/_ws/"
     path_match_type {
       match_type = "PREFIX_MATCH"
@@ -335,7 +342,7 @@ resource "oci_load_balancer_listener" "main_listener" {
   default_backend_set_name = oci_load_balancer_backend_set.oci_load_balancer_bs.name
   protocol = "HTTP"
   hostname_names = concat([oci_load_balancer_hostname.main_hostname.name],[ for k,v in oci_load_balancer_hostname.regional_hostnames : v.name ])
-  path_route_set_name = oci_load_balancer_path_route_set.websocket_path_route_set.name
+  path_route_set_name = var.websocket_backend_enabled ? oci_load_balancer_path_route_set.websocket_path_route_set[0].name : null
   ssl_configuration {
       #Optional
       certificate_name = oci_load_balancer_certificate.main_certificate.certificate_name
@@ -437,11 +444,14 @@ resource "oci_core_instance_pool" "oci_instance_pool" {
     vnic_selection = "PrimaryVnic"
   }
 
-  load_balancers {
-    load_balancer_id = oci_load_balancer.oci_load_balancer.id
-    backend_set_name = oci_load_balancer_backend_set.websocket_load_balancer_bs.name
-    port = 8089
-    vnic_selection = "PrimaryVnic"
+  dynamic "load_balancers" {
+    for_each = var.websocket_backend_enabled ? [1] : []
+    content {
+      load_balancer_id = oci_load_balancer.oci_load_balancer.id
+      backend_set_name = oci_load_balancer_backend_set.websocket_load_balancer_bs[0].name
+      port = 8089
+      vnic_selection = "PrimaryVnic"
+    }
   }
 
   defined_tags = local.common_tags
@@ -563,6 +573,7 @@ resource "oci_monitoring_alarm" "proxy_health_alarm" {
 }
 
 resource "oci_monitoring_alarm" "ws_proxy_5xx_alarm_email" {
+    count = var.websocket_backend_enabled ? 1 : 0
     compartment_id = var.compartment_ocid
     destinations = [data.oci_ons_notification_topics.email_notification_topics.notification_topics[0].topic_id]
     display_name = "${var.resource_name_root}-WebSocketLBBS5xxAlarm"
@@ -588,6 +599,7 @@ resource "oci_monitoring_alarm" "ws_proxy_5xx_alarm_email" {
 }
 
 resource "oci_monitoring_alarm" "ws_proxy_health_alarm" {
+    count = var.websocket_backend_enabled ? 1 : 0
     compartment_id = var.compartment_ocid
     destinations = local.overall_alarm_targets
     display_name = "${var.resource_name_root}-WebSocketLBBSUnhealthyAlarm"
@@ -607,6 +619,26 @@ resource "oci_monitoring_alarm" "ws_proxy_health_alarm" {
     repeat_notification_duration = var.alarm_repeat_notification_duration
 }
 
+# these resources had no count before the switch: keep the ones that exist
+moved {
+  from = oci_load_balancer_backend_set.websocket_load_balancer_bs
+  to = oci_load_balancer_backend_set.websocket_load_balancer_bs[0]
+}
+
+moved {
+  from = oci_load_balancer_path_route_set.websocket_path_route_set
+  to = oci_load_balancer_path_route_set.websocket_path_route_set[0]
+}
+
+moved {
+  from = oci_monitoring_alarm.ws_proxy_5xx_alarm_email
+  to = oci_monitoring_alarm.ws_proxy_5xx_alarm_email[0]
+}
+
+moved {
+  from = oci_monitoring_alarm.ws_proxy_health_alarm
+  to = oci_monitoring_alarm.ws_proxy_health_alarm[0]
+}
 
 output "private_ips" {
   value = local.private_ips

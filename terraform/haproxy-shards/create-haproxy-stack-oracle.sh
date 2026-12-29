@@ -71,6 +71,7 @@ if [[ "$SHAPE" == "VM.Standard.E3.Flex" ]]; then
 fi
 
 [ -z "$INSTANCE_POOL_SIZE" ] && INSTANCE_POOL_SIZE=2
+[ -z "$HAPROXY_WEBSOCKET_BACKEND_ENABLED" ] && HAPROXY_WEBSOCKET_BACKEND_ENABLED="true"
 
 [ -z "$NAME_ROOT" ] && NAME_ROOT="$NAME"
 
@@ -365,6 +366,7 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="public_subnet_ocid=$PUBLIC_SUBNET_OCID" \
   -var="private_subnet_ocid=$NAT_SUBNET_OCID" \
   -var="instance_pool_size=$INSTANCE_POOL_SIZE" \
+  -var="websocket_backend_enabled=$HAPROXY_WEBSOCKET_BACKEND_ENABLED" \
   -var="instance_pool_name=$INSTANCE_POOL_NAME" \
   -var="dns_name=$DNS_NAME" \
   -var="dns_zone_name=$DNS_ZONE_NAME" \
