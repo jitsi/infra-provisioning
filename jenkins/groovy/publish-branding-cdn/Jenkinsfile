@@ -25,13 +25,18 @@ pipeline {				//indicate the job is written in Declarative Pipeline
         stage("publish CDN") {
             steps {
                 script {
-                    withCredentials([
-                            string(credentialsId: 'jenkins-aws-secret', variable: 'AWS_SECRET_ACCESS_KEY'),
-                            string(credentialsId: 'jenkins-aws-id', variable: 'AWS_ACCESS_KEY_ID')
-                    ]) {
-                        dir('infra-provisioning') {
-                            utils.SetupAnsible()
-                            sh '''scripts/publish-branding-cdn.sh'''
+                    dir('infra-provisioning') {
+                        utils.SetupAnsible()
+                        def s3Bucket = sh(returnStdout: true, script: 'yq \'.cdn_s3_bucket // ""\' < config/vars.yml').trim()
+                        if (s3Bucket) {
+                            withCredentials([
+                                    string(credentialsId: 'jenkins-aws-secret', variable: 'AWS_SECRET_ACCESS_KEY'),
+                                    string(credentialsId: 'jenkins-aws-id', variable: 'AWS_ACCESS_KEY_ID')
+                            ]) {
+                                sh 'scripts/publish-branding-cdn.sh'
+                            }
+                        } else {
+                            sh 'scripts/publish-branding-cdn.sh'
                         }
                     }
                 }
