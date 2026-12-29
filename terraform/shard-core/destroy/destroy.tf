@@ -6,6 +6,17 @@ provider "oci" {
   tenancy_ocid = var.tenancy_ocid
 }
 
+variable "dns_region" {
+  description = "Region whose endpoint serves DNS requests. Empty: the region of the stack."
+  default = ""
+}
+
+provider "oci" {
+  alias = "dns"
+  region = var.dns_region != "" ? var.dns_region : var.oracle_region
+  tenancy_ocid = var.tenancy_ocid
+}
+
 terraform {
   backend "s3" {
     skip_region_validation = true
