@@ -154,7 +154,7 @@ job "[JOB_NAME]" {
       cache_location: /loki/data/tsdb-cache
     aws:
       bucketnames: loki-{{ env "meta.environment" }}
-{{ with secret "secret/default/loki/s3" }}
+{{ with secret (printf "secret/default/loki/s3-%s" (env "meta.environment")) }}
       access_key_id: {{ .Data.data.access_key }}
       secret_access_key: {{ .Data.data.secret_key }}
 {{ end }}
