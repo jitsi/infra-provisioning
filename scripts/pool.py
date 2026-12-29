@@ -248,13 +248,16 @@ def pool_capacity(ctx: click.Context, region: str, instance_pool, shape: str, oc
     how many more instances of a shape OCI can place where a pool may launch
 
     returns (available, detail): the count summed over the fault domains of
-    every placement of the pool, and a string with the count per fault domain
+    every placement of the pool, and a string with the count per fault domain;
+    available is None when OCI reports a fault domain as available without a
+    count, as some tenancies do
 
     The sum is the most the pool could get. A pool spread over several
     availability domains balances its instances across them, so it can still
     come up short when one of them is empty and the others have room.
     '''
     available = 0
+    counted = True
     detail = []
     for placement in instance_pool.placement_configurations:
         capacity = oci_capacity.capacity_report(
@@ -263,13 +266,17 @@ def pool_capacity(ctx: click.Context, region: str, instance_pool, shape: str, oc
             retry_strategy=ctx.obj['RETRY_STRATEGY'])
         cells = []
         for fd, info in sorted(capacity.items()):
-            if info['status'] == 'AVAILABLE':
-                available += info['available_count'] or 0
-                cells.append(f"{fd.replace('FAULT-DOMAIN-', 'FD')}={info['available_count'] or 0}")
+            name = fd.replace('FAULT-DOMAIN-', 'FD')
+            if info['status'] != 'AVAILABLE':
+                cells.append(f"{name}={info['status'].lower()}")
+            elif info['available_count'] is None:
+                counted = False
+                cells.append(f"{name}=available")
             else:
-                cells.append(f"{fd.replace('FAULT-DOMAIN-', 'FD')}={info['status'].lower()}")
+                available += info['available_count']
+                cells.append(f"{name}={info['available_count']}")
         detail.append(f"{placement.availability_domain.split(':')[-1]}: {' '.join(cells)}")
-    return available, '; '.join(detail)
+    return (available if counted else None), '; '.join(detail)
 
 def check_capacity(ctx: click.Context) -> bool:
     '''
@@ -279,7 +286,11 @@ def check_capacity(ctx: click.Context) -> bool:
     OCI can place that many plus CAPACITY_HEADROOM more: capacity is shared
     with every other tenant, so what a report shows can be gone by the time
     the pool launches. Prints one line per pool and returns False if any pool
-    is short or could not be checked. Changes nothing.
+    is short. Changes nothing.
+
+    Only a report that shows a shortage fails a pool. A report that cannot be
+    read (the caller may not create capacity reports), or one that gives no
+    count, is printed and passes.
     '''
     headroom = int(ctx.obj.get('CAPACITY_HEADROOM', 2))
     all_ok = True
@@ -291,10 +302,13 @@ def check_capacity(ctx: click.Context) -> bool:
                 shape, ocpus, memory_in_gbs = pool_launch_shape(ctx, region, instance_pool)
                 available, detail = pool_capacity(ctx, region, instance_pool, shape, ocpus, memory_in_gbs)
             except oci.exceptions.ServiceError as err:
-                click.echo(f"## capacity: {region} {instance_pool.display_name}: could not check, {err.status} {err.code}: {err.message}")
-                all_ok = False
+                click.echo(f"## capacity: {region} {instance_pool.display_name}: not checked, {err.status} {err.code}: {err.message}")
                 continue
             size = '' if ocpus is None and memory_in_gbs is None else ' %gx%gGB' % (ocpus or 0, memory_in_gbs or 0)
+            if available is None:
+                click.echo(f"## capacity: {region} {instance_pool.display_name}: {shape}{size}, "
+                           f"needs {needed} + {headroom} headroom, OCI gave no count ({detail}): ok")
+                continue
             verdict = 'ok' if available >= needed + headroom else 'SHORT'
             click.echo(f"## capacity: {region} {instance_pool.display_name}: {shape}{size}, "
                        f"needs {needed} + {headroom} headroom, {available} available ({detail}): {verdict}")
@@ -456,8 +470,8 @@ def inventory_cmd(ctx: click.Context):
 def check_capacity_cmd(ctx: click.Context, headroom: int):
     '''
     check that OCI has the host capacity to double the instance pools of a
-    specified role; changes nothing, exits 1 if any pool is short, cannot be
-    checked, or is not RUNNING at its full size, or if no pool is selected
+    specified role; changes nothing, exits 1 if any pool is short or is not
+    RUNNING at its full size, or if no pool is selected
     '''
     ctx.obj['CAPACITY_HEADROOM'] = headroom
     if not ctx.obj['FILTER']['ROLE'] and not ctx.obj['FILTER']['POOL']:
@@ -480,9 +494,11 @@ def double_cmd(ctx: click.Context, wait: bool, wait_timeout: float, skip_capacit
     double the size of existing instance pools of a specified role
 
     Checks first that every selected pool is RUNNING at its full size and
-    that OCI has the host capacity for every pool, and resizes none of them
-    if any check fails: pools doubled in some regions and skipped, or stuck
-    waiting for capacity, in others is the state this is here to prevent.
+    that OCI does not report a shortage of host capacity for any pool, and
+    resizes none of them if any check fails: pools doubled in some regions
+    and skipped, or stuck waiting for capacity, in others is the state this
+    is here to prevent. A capacity report that cannot be read does not stop
+    the resize.
     '''
     ctx.obj['WAIT'] = wait
     ctx.obj['WAIT_TIMEOUT'] = wait_timeout
