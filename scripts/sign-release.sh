@@ -63,6 +63,21 @@ gpg_sign() {
     echo "$PASSPHRASE" | gpg --no-tty --batch --pinentry-mode loopback --passphrase-fd=0 "$@"
 }
 
+# A repo that never had the legacy key has only a modern one. No client of such a repo knows the
+# legacy key, and current APT rejects the binary Release.gpg on its own, so the modern key signs
+# both files and InRelease does not wait for NEW_KEYID.
+if ! gpg --list-secret-keys "$KEYID" >/dev/null 2>&1; then
+    if [ -z "$NEW_KEYID" ] || ! gpg --list-secret-keys "$NEW_KEYID" >/dev/null 2>&1; then
+        NEW_KEYID=$(gpg --list-secret-keys --with-colons 2>/dev/null | awk -F: '$1 == "fpr" && !f {f = $10} END {print f}')
+    fi
+    if [ -z "$NEW_KEYID" ]; then
+        echo "sign-release.sh: no secret key in $GNUPGHOME" >&2
+        exit 1
+    fi
+    echo "sign-release.sh: legacy key \"$KEYID\" not in the keyring, signing with $NEW_KEYID" >&2
+    KEYID="$NEW_KEYID"
+fi
+
 # 1) Detached Release.gpg, signed by the legacy key only.
 #    APT 3.0 (Sequoia sqv) cannot parse a detached signature file that contains a DSA
 #    signature ("unsupported binary format"), so we deliberately keep this single-key and
