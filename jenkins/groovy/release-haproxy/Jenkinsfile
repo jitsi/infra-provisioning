@@ -160,10 +160,16 @@ pipeline {				//indicate the job is written in Declarative Pipeline
             steps {
                 script {
                     sshagent (credentials: ['ssh-ubuntu']) {
-                        withCredentials([
-                                string(credentialsId: 'jenkins-aws-secret', variable: 'AWS_SECRET_ACCESS_KEY'),
-                                string(credentialsId: 'jenkins-aws-id', variable: 'AWS_ACCESS_KEY_ID')
-                        ]) {
+                        if (env.CLOUD_PROVIDER == 'aws') {
+                            withCredentials([
+                                    string(credentialsId: 'jenkins-aws-secret', variable: 'AWS_SECRET_ACCESS_KEY'),
+                                    string(credentialsId: 'jenkins-aws-id', variable: 'AWS_ACCESS_KEY_ID')
+                            ]) {
+                                dir('infra-provisioning') {
+                                    tagExistingProxies(env.ENVIRONMENT,env.CLOUD_PROVIDER,env.BUILD_ID,git_branch)
+                                }
+                            }
+                        } else {
                             dir('infra-provisioning') {
                                 tagExistingProxies(env.ENVIRONMENT,env.CLOUD_PROVIDER,env.BUILD_ID,git_branch)
                             }
