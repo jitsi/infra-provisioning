@@ -208,7 +208,7 @@ job "[JOB_NAME]" {
   frontend:
     log_queries_longer_than: 5s
     compress_responses: true
-    address: 
+    address: {{ env "NOMAD_IP_grpc" }}
   EOH
           destination = "local/local-config.yaml"
         }
