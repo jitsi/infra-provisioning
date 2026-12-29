@@ -5,7 +5,7 @@
 # file) and refreshes the whole family.
 #
 # Types that take extra parameters -- coturn, gitea-mirror, canary,
-# multitrack-recorder, opus-transcriber-proxy-monitor -- keep their own files.
+# opus-transcriber-proxy-monitor -- keep their own files.
 
 - job-template:
     name: release-nomad-{jobtype}
