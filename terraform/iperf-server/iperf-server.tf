@@ -14,8 +14,9 @@ variable "tag_namespace" {}
 variable "user" {}
 variable "user_private_key_path" {}
 variable "user_public_key_path" {}
-variable "ingress_nsg_cidr" {
-    default = "0.0.0.0/0"
+variable "ingress_nsg_cidrs" {
+    type = list(string)
+    default = ["0.0.0.0/0"]
 }
 variable "instance_display_name" {}
 variable "instance_shape_config_memory_in_gbs" {}
@@ -80,10 +81,11 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_egre
 
 # TCP Ingress for nginx server
 resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingress_tcp" {
+  for_each = toset(var.ingress_nsg_cidrs)
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.ingress_nsg_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -96,10 +98,11 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
 
 # TCP Ingress for iperf server
 resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingress_udp" {
+  for_each = toset(var.ingress_nsg_cidrs)
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "17"
-  source = var.ingress_nsg_cidr
+  source = each.value
   stateless = false
 
   udp_options {

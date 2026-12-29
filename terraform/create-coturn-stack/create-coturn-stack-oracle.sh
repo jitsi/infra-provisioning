@@ -45,6 +45,7 @@ ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
 [ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+INTERNAL_CIDRS="$(echo $INTERNAL_CIDR | jq -cR 'split(" ")')"
 
 NOMAD_COTURN_FLAG="$(cat $ENVIRONMENT_VARS_FILE | yq eval .${COTURN_NAME_VARIABLE} -)"
 if [[ "$NOMAD_COTURN_FLAG" == "null" ]]; then
@@ -181,7 +182,7 @@ fi
 
 terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="tenancy_ocid=$TENANCY_OCID" \
-  -var="internal_cidr=$INTERNAL_CIDR" \
+  -var="internal_cidrs=$INTERNAL_CIDRS" \
   -var="compartment_ocid=$COMPARTMENT_OCID" \
   -var="oracle_region=$ORACLE_REGION" \
   -var="user_public_key_path=$USER_PUBLIC_KEY_PATH" \

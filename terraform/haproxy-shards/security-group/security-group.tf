@@ -4,8 +4,9 @@ variable "oracle_region" {}
 variable "tenancy_ocid" {}
 variable "compartment_ocid" {}
 
-variable "internal_cidr" {
-  default = "10.0.0.0/8"
+variable "internal_cidrs" {
+  type = list(string)
+  default = ["10.0.0.0/8"]
 }
 
 provider "oci" {
@@ -121,10 +122,11 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_webso
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_knight" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -166,10 +168,11 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_consu
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_peering" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {

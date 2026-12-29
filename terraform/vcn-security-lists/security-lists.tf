@@ -8,8 +8,9 @@ variable "ops_peer_cidrs" {
 }
 variable "vcn_name" {}
 
-variable "internal_cidr" {
-  default = "10.0.0.0/8"
+variable "internal_cidrs" {
+  type = list(string)
+  default = ["10.0.0.0/8"]
 }
 
 provider "oci" {
@@ -125,9 +126,11 @@ resource "oci_core_security_list" "private_security_list" {
     }
 
     // allow consul TCP gossip traffic internally
-    ingress_security_rules {
+    dynamic "ingress_security_rules" {
+      for_each = toset(var.internal_cidrs)
+      content {
         protocol  = "6"         // tcp
-        source    = var.internal_cidr
+        source    = ingress_security_rules.value
         source_type = "CIDR_BLOCK"
         stateless = false
         description = "allow consul TCP gossip traffic internally"
@@ -136,12 +139,15 @@ resource "oci_core_security_list" "private_security_list" {
             min = 8301
             max = 8301
         }
+      }
     }
 
     // allow consul UDP gossip traffic internally
-    ingress_security_rules {
+    dynamic "ingress_security_rules" {
+      for_each = toset(var.internal_cidrs)
+      content {
         protocol  = "17"         // udp
-        source    = var.internal_cidr
+        source    = ingress_security_rules.value
         source_type = "CIDR_BLOCK"
         stateless = false
         description = "allow consul UDP gossip traffic internally"
@@ -150,6 +156,7 @@ resource "oci_core_security_list" "private_security_list" {
             min = 8301
             max = 8301
         }
+      }
     }
 
     // allow consul http traffic internally

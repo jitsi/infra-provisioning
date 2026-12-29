@@ -105,8 +105,9 @@ locals {
   shard_availability_domain = var.availability_domains[var.shard_number%length(var.availability_domains)]
 }
 
-variable "internal_cidr" {
-  default = "10.0.0.0/8"
+variable "internal_cidrs" {
+  type = list(string)
+  default = ["10.0.0.0/8"]
 }
 
 provider "oci" {
@@ -206,10 +207,11 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
 
 # TCP Ingress for xmpp server
 resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingress_tcp_xmpp" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -222,10 +224,11 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
 
 # TCP Ingress for prosody-jvb server
 resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingress_tcp_xmppjvb" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -238,10 +241,11 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
 
 # TCP Ingress for signal-sidecar http server
 resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingress_tcp_sidecarhttp" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -254,10 +258,11 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
 
 # TCP Ingress for signal-sidecar haproxy agent server
 resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingress_tcp_sidecaragent" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -270,10 +275,11 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
 
 # ingress for serf / consul
 resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingress_tcp_serf" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {

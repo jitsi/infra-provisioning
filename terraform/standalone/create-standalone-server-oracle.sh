@@ -103,6 +103,7 @@ else
   SUBNET_OCID="$NAT_SUBNET_OCID"
   [ -z "$INGRESS_NSG_CIDR" ] && INGRESS_NSG_CIDR="$INTERNAL_CIDR"
 fi
+INGRESS_NSG_CIDRS="$(echo $INGRESS_NSG_CIDR | jq -cR 'split(" ")')"
 
 VCN_NAME_ROOT="$ORACLE_REGION-$ENVIRONMENT"
 VCN_NAME="$VCN_NAME_ROOT-vcn"
@@ -165,7 +166,7 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="user_private_key_path=$USER_PRIVATE_KEY_PATH" \
   -var="user_public_key_path=$USER_PUBLIC_KEY_PATH" \
   -var="postinstall_status_file=$POSTINSTALL_STATUS_FILE" \
-  -var="ingress_nsg_cidr=$INGRESS_NSG_CIDR" \
+  -var="ingress_nsg_cidrs=$INGRESS_NSG_CIDRS" \
   -var="unique_id=$UNIQUE_ID" \
   -var="infra_configuration_repo=$INFRA_CONFIGURATION_REPO" \
   -var="infra_customizations_repo=$INFRA_CUSTOMIZATIONS_REPO" \

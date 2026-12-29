@@ -31,6 +31,7 @@ ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
 [ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+INTERNAL_CIDRS="$(echo $INTERNAL_CIDR | jq -cR 'split(" ")')"
 
 [ -z "$SHAPE" ] && SHAPE="$DEFAULT_CONSUL_SHAPE"
 if [[ "$SHAPE" == "VM.Standard.E6.Flex" ]]; then
@@ -126,6 +127,7 @@ else
 fi
 
 [ -z "$INGRESS_CIDR" ] && INGRESS_CIDR="$INTERNAL_CIDR"
+INGRESS_CIDRS="$(echo $INGRESS_CIDR | jq -cR 'split(" ")')"
 
 [ -z "$USER_PUBLIC_KEY_PATH" ] && USER_PUBLIC_KEY_PATH="~/.ssh/id_ed25519.pub"
 
@@ -212,14 +214,14 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="role=$ROLE" \
   -var="git_branch=$ORACLE_GIT_BRANCH" \
   -var="tenancy_ocid=$TENANCY_OCID" \
-  -var="internal_cidr=$INTERNAL_CIDR" \
+  -var="internal_cidrs=$INTERNAL_CIDRS" \
   -var="compartment_ocid=$COMPARTMENT_OCID" \
   -var="vcn_name=$VCN_NAME" \
   -var="resource_name_root=$RESOURCE_NAME_ROOT" \
   -var="load_balancer_shape=$LOAD_BALANCER_SHAPE" \
   -var="subnet_ocid=$NAT_SUBNET_OCID" \
   -var="image_ocid=$IMAGE_OCID" \
-  -var="ingress_cidr=$INGRESS_CIDR" \
+  -var="ingress_cidrs=$INGRESS_CIDRS" \
   -var="instance_pool_size=$INSTANCE_POOL_SIZE" \
   -var="instance_pool_name=$INSTANCE_POOL_NAME" \
   -var="instance_config_name=$INSTANCE_CONFIG_NAME" \
