@@ -100,6 +100,10 @@ function check_add_cidr () {
 }
 
 for cidr in $CIDRS; do
+    if [ "$cidr" == "$VCN_CIDR" ]; then
+        echo "Skipping CIDR $cidr: it is the block of $VCN_NAME"
+        continue
+    fi
     echo "Check route tables for CIDR: $cidr"
 
     # main route
