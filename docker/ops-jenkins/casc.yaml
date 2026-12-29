@@ -78,6 +78,10 @@ jenkins:
             pullTimeout: 300
             removeVolumes: true
 
+security:
+  gitHostKeyVerificationConfiguration:
+    sshHostKeyVerificationStrategy: "acceptFirstConnectionStrategy"
+
 unclassified:
   location:
     url: "${JENKINS_URL}"
