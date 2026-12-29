@@ -33,7 +33,7 @@ if [ "$HAPROXY_REMOTE_ROTATE" == "true" ]; then
   ANSIBLE_PLAYBOOK_FILE="haproxy-reload-remote.yml"
 fi
 
-[ -z "$ANSIBLE_PLAYBOOK_FILE" ] && ANSIBLE_PLAYBOOK_FILE="haproxy-reload-parallel.yml"
+[ -z "$ANSIBLE_PLAYBOOK_FILE" ] && ANSIBLE_PLAYBOOK_FILE="haproxy-reload-remote.yml"
 
 # defaults to update inventory cache every 2 hours
 CACHE_TTL=${HAPROXY_CACHE_TTL-"1440"}
