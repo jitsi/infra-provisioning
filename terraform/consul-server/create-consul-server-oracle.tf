@@ -45,7 +45,9 @@ variable "user_public_key_path" {}
 variable "postinstall_status_file" {}
 variable "memory_in_gbs" {}
 variable "ocpus" {}
-variable "ingress_cidr" {}
+variable "ingress_cidrs" {
+  type = list(string)
+}
 variable "certificate_certificate_name" {}
 variable "certificate_ca_certificate" {}
 variable "certificate_private_key" {}
@@ -86,8 +88,9 @@ locals {
     }
 }
 
-variable "internal_cidr" {
-  default = "10.0.0.0/8"
+variable "internal_cidrs" {
+  type = list(string)
+  default = ["10.0.0.0/8"]
 }
 
 provider "oci" {
@@ -128,10 +131,11 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_egress
 }
 
 resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingress_consul_web" {
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.ingress_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -158,10 +162,11 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingres
 }
 
 resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingress_consul_http" {
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.ingress_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -173,10 +178,11 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingres
 }
 
 resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingress_consul_server" {
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.ingress_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -188,10 +194,11 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingres
 }
 
 resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingress_consul_dns_tcp" {
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.ingress_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -203,10 +210,11 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingres
 }
 
 resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingress_consul_serf_lan_wan" {
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.ingress_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -218,10 +226,11 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingres
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_tcp" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -233,10 +242,11 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_udp" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "17"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   udp_options {
@@ -249,10 +259,11 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad
 
 
 resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingress_consul_dns_udp" {
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "17"
-  source = var.ingress_cidr
+  source = each.value
   stateless = false
 
   udp_options {
@@ -264,10 +275,11 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingres
 }
 
 resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingress_consul_serf_lan_wan_udp" {
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "17"
-  source = var.ingress_cidr
+  source = each.value
   stateless = false
 
   udp_options {
@@ -279,10 +291,11 @@ resource "oci_core_network_security_group_security_rule" "consul_nsg_rule_ingres
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_ephemeral_tcp" {
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.ingress_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -294,10 +307,11 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_ephemeral_udp" {
+  for_each = toset(var.ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.consul_security_group.id
   direction = "INGRESS"
   protocol = "17"
-  source = var.ingress_cidr
+  source = each.value
   stateless = false
 
   udp_options {

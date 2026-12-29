@@ -4,8 +4,9 @@ variable "oracle_region" {}
 variable "vcn_name" {}
 variable "resource_name_root" {}
 
-variable "internal_cidr" {
-  default = "10.0.0.0/8"
+variable "internal_cidrs" {
+  type = list(string)
+  default = ["10.0.0.0/8"]
 }
 
 provider "oci" {
@@ -76,10 +77,11 @@ resource "oci_core_network_security_group_security_rule" "jibri_network_security
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_tcp" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.jibri_network_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {

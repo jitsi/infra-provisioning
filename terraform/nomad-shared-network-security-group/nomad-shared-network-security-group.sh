@@ -28,10 +28,12 @@ ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
 [ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+INTERNAL_CIDRS="$(echo $INTERNAL_CIDR | jq -cR 'split(" ")')"
 
 # create network security group for environment and oracle region
 
 EPHEMERAL_INGRESS_CIDR="$INTERNAL_CIDR"
+EPHEMERAL_INGRESS_CIDRS="$(echo $EPHEMERAL_INGRESS_CIDR | jq -cR 'split(" ")')"
 
 [ -z "$S3_PROFILE" ] && S3_PROFILE="oracle"
 [ -z "$S3_STATE_BUCKET" ] && S3_STATE_BUCKET="tf-state-$ENVIRONMENT"
@@ -66,9 +68,9 @@ terraform $TF_GLOBALS_CHDIR init \
 terraform $TF_GLOBALS_CHDIR apply \
 -var="oracle_region=$ORACLE_REGION" \
 -var="tenancy_ocid=$TENANCY_OCID" \
--var="internal_cidr=$INTERNAL_CIDR" \
+-var="internal_cidrs=$INTERNAL_CIDRS" \
 -var="compartment_ocid=$COMPARTMENT_OCID" \
 -var="vcn_name=$VCN_NAME" \
 -var="resource_name_root=$RESOURCE_NAME_ROOT" \
--var="ephemeral_ingress_cidr=$EPHEMERAL_INGRESS_CIDR" \
+-var="ephemeral_ingress_cidrs=$EPHEMERAL_INGRESS_CIDRS" \
 $ACTION_POST_PARAMS $TF_POST_PARAMS

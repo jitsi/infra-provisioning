@@ -47,6 +47,7 @@ ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh
 
 [ -z "$INTERNAL_CIDR" ] && INTERNAL_CIDR="10.0.0.0/8"
+INTERNAL_CIDRS="$(echo $INTERNAL_CIDR | jq -cR 'split(" ")')"
 
 [ -z "$SHAPE" ] && SHAPE="$DEFAULT_NOMAD_POOL_SHAPE"
 [ -z "$SHAPE" ] && SHAPE="$SHAPE_A_1"
@@ -82,6 +83,7 @@ else
   POOL_SUBNET_OCID="$NAT_SUBNET_OCID"
   EPHEMERAL_INGRESS_CIDR="$INTERNAL_CIDR"
 fi
+EPHEMERAL_INGRESS_CIDRS="$(echo $EPHEMERAL_INGRESS_CIDR | jq -cR 'split(" ")')"
 
 [ -z "$ENCRYPTED_CREDENTIALS_FILE" ] && ENCRYPTED_CREDENTIALS_FILE="$LOCAL_PATH/../../ansible/secrets/ssl-certificates.yml"
 [ -z "$VAULT_PASSWORD_FILE" ] && VAULT_PASSWORD_FILE="$LOCAL_PATH/../../.vault-password.txt"
@@ -247,11 +249,11 @@ if [ -z "$NOMAD_SECURITY_GROUP_ID" ]; then
   terraform $TF_GLOBALS_CHDIR_SG apply \
     -var="oracle_region=$ORACLE_REGION" \
     -var="tenancy_ocid=$TENANCY_OCID" \
-    -var="internal_cidr=$INTERNAL_CIDR" \
+    -var="internal_cidrs=$INTERNAL_CIDRS" \
     -var="compartment_ocid=$COMPARTMENT_OCID" \
     -var="vcn_name=$VCN_NAME" \
     -var="resource_name_root=$RESOURCE_NAME_ROOT" \
-    -var="ephemeral_ingress_cidr=$EPHEMERAL_INGRESS_CIDR" \
+    -var="ephemeral_ingress_cidrs=$EPHEMERAL_INGRESS_CIDRS" \
     -auto-approve $TF_POST_PARAMS_SG
 
   oci os object get --bucket-name $S3_STATE_BUCKET --name $S3_STATE_KEY_NOMAD_SG --region $ORACLE_REGION --file $LOCAL_NOMAD_SG_KEY
@@ -295,7 +297,7 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="pool_type=$POOL_TYPE" \
   -var="git_branch=$ORACLE_GIT_BRANCH" \
   -var="tenancy_ocid=$TENANCY_OCID" \
-  -var="internal_cidr=$INTERNAL_CIDR" \
+  -var="internal_cidrs=$INTERNAL_CIDRS" \
   -var="compartment_ocid=$COMPARTMENT_OCID" \
   -var="resource_name_root=$RESOURCE_NAME_ROOT" \
   -var="public_subnet_ocid=$PUBLIC_SUBNET_OCID" \

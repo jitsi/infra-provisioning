@@ -3,12 +3,14 @@ variable "vcn_name" {}
 variable "oracle_region" {}
 variable "tenancy_ocid" {}
 variable "compartment_ocid" {}
-variable "ephemeral_ingress_cidr" {
-  default = "10.0.0.0/8"
+variable "ephemeral_ingress_cidrs" {
+  type = list(string)
+  default = ["10.0.0.0/8"]
 }
 
-variable "internal_cidr" {
-  default = "10.0.0.0/8"
+variable "internal_cidrs" {
+  type = list(string)
+  default = ["10.0.0.0/8"]
 }
 
 provider "oci" {
@@ -64,10 +66,11 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_ssh" 
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_tcp" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -79,10 +82,11 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_ingress" {
+  for_each = toset(var.internal_cidrs)
   network_security_group_id = oci_core_network_security_group.security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.internal_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -94,10 +98,11 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_ephemeral_tcp" {
+  for_each = toset(var.ephemeral_ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.ephemeral_ingress_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
@@ -109,10 +114,11 @@ resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad
 }
 
 resource "oci_core_network_security_group_security_rule" "nsg_rule_ingress_nomad_ephemeral_udp" {
+  for_each = toset(var.ephemeral_ingress_cidrs)
   network_security_group_id = oci_core_network_security_group.security_group.id
   direction = "INGRESS"
   protocol = "17"
-  source = var.ephemeral_ingress_cidr
+  source = each.value
   stateless = false
 
   udp_options {

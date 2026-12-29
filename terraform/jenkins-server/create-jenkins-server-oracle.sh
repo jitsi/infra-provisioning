@@ -90,6 +90,7 @@ if [ -z "$AVAILABILITY_DOMAINS" ]; then
 fi
 
 [ -z "$INGRESS_NSG_CIDR" ] && INGRESS_NSG_CIDR="$INTERNAL_CIDR"
+INGRESS_NSG_CIDRS="$(echo $INGRESS_NSG_CIDR | jq -cR 'split(" ")')"
 
 VCN_NAME_ROOT="$ORACLE_REGION-$ENVIRONMENT"
 VCN_NAME="$VCN_NAME_ROOT-vcn"
@@ -153,7 +154,7 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="postinstall_status_file=$POSTINSTALL_STATUS_FILE" \
   -var="connection_ssh_proxy_host=$CONNECTION_SSH_PROXY_HOST" \
   -var="connection_ssh_proxy_port=$CONNECTION_SSH_PROXY_PORT" \
-  -var="ingress_nsg_cidr=$INGRESS_NSG_CIDR" \
+  -var="ingress_nsg_cidrs=$INGRESS_NSG_CIDRS" \
   -var="infra_configuration_repo=$INFRA_CONFIGURATION_REPO" \
   -var="infra_customizations_repo=$INFRA_CUSTOMIZATIONS_REPO" \
   $ACTION_POST_PARAMS $TF_POST_PARAMS

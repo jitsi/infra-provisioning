@@ -22,7 +22,9 @@ variable "tag_namespace" {}
 variable "user" {}
 variable "user_private_key_path" {}
 variable "user_public_key_path" {}
-variable "ingress_nsg_cidr" {}
+variable "ingress_nsg_cidrs" {
+  type = list(string)
+}
 variable "instance_display_name" {}
 variable "instance_shape_config_memory_in_gbs" {}
 variable "instance_shape_config_ocpus" {}
@@ -129,10 +131,11 @@ resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingr
 
 # TCP Ingress for default access to 443
 resource "oci_core_network_security_group_security_rule" "instance_nsg_rule_ingress_tcp" {
+  for_each = toset(var.ingress_nsg_cidrs)
   network_security_group_id = oci_core_network_security_group.instance_security_group.id
   direction = "INGRESS"
   protocol = "6"
-  source = var.ingress_nsg_cidr
+  source = each.value
   stateless = false
 
   tcp_options {
