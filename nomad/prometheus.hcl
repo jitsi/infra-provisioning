@@ -251,7 +251,7 @@ remote_write:
       username: "{{ .Data.data.username }}"
       password: "{{ .Data.data.password }}"
     headers:
-      X-Scope-OrgID: "{{ .Data.data.username }}"
+      X-Scope-OrgID: "{{ .Data.data.tenant }}"
 {{ end }}
 %{ endif }
 EOH
