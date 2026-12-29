@@ -34,6 +34,17 @@ provider "oci" {
     tenancy_ocid = var.tenancy_ocid
 }
 
+variable "dns_region" {
+    description = "Region whose endpoint serves DNS requests. Empty: the region of the stack."
+    default = ""
+}
+
+provider "oci" {
+    alias = "dns"
+    region = var.dns_region != "" ? var.dns_region : var.oracle_region
+    tenancy_ocid = var.tenancy_ocid
+}
+
 terraform {
     backend "s3" {
         skip_region_validation = true
@@ -127,6 +138,7 @@ resource "oci_core_instance" "oci-instance" {
 }
 
 resource "oci_dns_rrset" "jumpbox_dns" {
+    provider = oci.dns
     compartment_id = var.dns_compartment_ocid
     zone_name_or_id = var.dns_zone_name
     domain = var.dns_name

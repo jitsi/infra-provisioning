@@ -129,6 +129,17 @@ provider "oci" {
   tenancy_ocid = var.tenancy_ocid
 }
 
+variable "dns_region" {
+  description = "Region whose endpoint serves DNS requests. Empty: the region of the stack."
+  default = ""
+}
+
+provider "oci" {
+  alias = "dns"
+  region = var.dns_region != "" ? var.dns_region : var.oracle_region
+  tenancy_ocid = var.tenancy_ocid
+}
+
 
 terraform {
   backend "s3" {
@@ -145,6 +156,7 @@ terraform {
 }
 
 data "oci_dns_zones" "dns_zones" {
+    provider = oci.dns
     compartment_id = var.tenancy_ocid
     name = var.dns_zone_name
 }
@@ -169,6 +181,7 @@ resource "oci_health_checks_http_monitor" "lb_http_health" {
 }
 
 resource "oci_dns_steering_policy" "geo_steering_policy" {
+    provider = oci.dns
     #Required
     compartment_id = var.tenancy_ocid
     display_name = local.steering_policy_display_name
@@ -243,6 +256,7 @@ resource "oci_dns_steering_policy" "geo_steering_policy" {
 }
 
 resource "oci_dns_rrset" "geo_fallback_dns_record" {
+  provider = oci.dns
   zone_name_or_id = var.dns_zone_name
   domain = var.dns_name
   rtype = "A"
@@ -256,6 +270,7 @@ resource "oci_dns_rrset" "geo_fallback_dns_record" {
 }
 
 resource "oci_dns_steering_policy_attachment" "geo_steering_policy_attachment" {
+    provider = oci.dns
     #Required
     domain_name = var.dns_name
     steering_policy_id = oci_dns_steering_policy.geo_steering_policy.id

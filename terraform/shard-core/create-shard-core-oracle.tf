@@ -115,6 +115,17 @@ provider "oci" {
   tenancy_ocid = var.tenancy_ocid
 }
 
+variable "dns_region" {
+  description = "Region whose endpoint serves DNS requests. Empty: the region of the stack."
+  default = ""
+}
+
+provider "oci" {
+  alias = "dns"
+  region = var.dns_region != "" ? var.dns_region : var.oracle_region
+  tenancy_ocid = var.tenancy_ocid
+}
+
 terraform {
   backend "s3" {
     skip_region_validation = true
@@ -348,6 +359,7 @@ locals {
 }
 
 resource "oci_dns_rrset" "instance_dns_record_internal" {
+  provider = oci.dns
   zone_name_or_id = var.dns_zone_name
   domain = var.internal_dns_name
   rtype = "A"
@@ -361,6 +373,7 @@ resource "oci_dns_rrset" "instance_dns_record_internal" {
 }
 
 resource "oci_dns_rrset" "instance_dns_record" {
+  provider = oci.dns
   zone_name_or_id = var.dns_zone_name
   domain = var.dns_name
   rtype = "A"
