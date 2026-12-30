@@ -45,8 +45,7 @@
           trim: true
       - string:
           name: LOAD_BALANCER_MAX_BANDWIDTH
-          default: "500"
-          description: "Override OCI load balancer maximum bandwidth in Mbps, defaults to 500."
+          description: "Override OCI load balancer maximum bandwidth in Mbps, defaults to HAPROXY_LB_MAX_BANDWIDTH of the environment, or 500."
           trim: true
       - string:
           name: UPDATE_SECURITY_GROUP
