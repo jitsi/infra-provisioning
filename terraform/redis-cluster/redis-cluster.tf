@@ -64,6 +64,28 @@ data "oci_core_subnets" "nat_subnets" {
     vcn_id = data.oci_core_vcns.vcns.virtual_networks[0].id
 }
 
+resource "oci_core_network_security_group" "redis_security_group" {
+    compartment_id = var.compartment_ocid
+    vcn_id = data.oci_core_vcns.vcns.virtual_networks[0].id
+    display_name = "${var.resource_name_root}-SecurityGroup"
+    defined_tags = local.common_tags
+}
+
+resource "oci_core_network_security_group_security_rule" "redis_ingress" {
+    network_security_group_id = oci_core_network_security_group.redis_security_group.id
+    direction = "INGRESS"
+    protocol = "6"
+    source = data.oci_core_vcns.vcns.virtual_networks[0].cidr_block
+    stateless = false
+
+    tcp_options {
+        destination_port_range {
+            min = 6379
+            max = 6379
+        }
+    }
+}
+
 resource "oci_redis_redis_cluster" "redis_cluster" {
     #Required
     compartment_id = var.compartment_ocid
@@ -74,5 +96,6 @@ resource "oci_redis_redis_cluster" "redis_cluster" {
     subnet_id = data.oci_core_subnets.nat_subnets.subnets[0].id
 
     #Optional
+    nsg_ids = [oci_core_network_security_group.redis_security_group.id]
     defined_tags = local.common_tags
 }
