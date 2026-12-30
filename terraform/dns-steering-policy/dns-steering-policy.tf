@@ -231,7 +231,6 @@ resource "oci_dns_steering_policy" "geo_steering_policy" {
               for_each = [ for v in cases.value : v if contains(var.region_list,v) ]              
               content {
                 answer_condition = "answer.pool == '${answer_data.value}'"
-                should_keep = true
                 value = answer_data.key+1
               }
             }
@@ -244,7 +243,6 @@ resource "oci_dns_steering_policy" "geo_steering_policy" {
               for_each = var.region_list
               content {
                 answer_condition = "answer.pool == '${answer_data.value}'"
-                should_keep = false
                 value = answer_data.key+1
               }
             }
