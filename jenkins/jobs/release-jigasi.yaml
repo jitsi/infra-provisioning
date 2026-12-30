@@ -24,7 +24,7 @@
           trim: true
       - string:
           name: CLOUDS
-          description: "Clouds to build in, defaults to RELEASE_CLOUDS for environment."
+          description: "Clouds to build in, defaults to RELEASE_CLOUDS_JIGASI for environment, or to RELEASE_CLOUDS if the environment does not set it."
           trim: true
       - string:
           name: JIGASI_TRANSCRIBER_FLAG
