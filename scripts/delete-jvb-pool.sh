@@ -43,6 +43,8 @@ fi
 if [ ! -z "$JVB_POOL_NAME" ]; then
   export SHARD=$JVB_POOL_NAME
   export SHARD_NAME=$SHARD
+  # a pool name holds the OCI region; without this the delete script looks for an AWS region file
+  [ -z "$SHARD_CORE_CLOUD_PROVIDER" ] && export SHARD_CORE_CLOUD_PROVIDER="oracle"
 else
   echo "Error. JVB_POOL_NAME is empty"
   exit 213
