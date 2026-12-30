@@ -161,7 +161,8 @@ pipeline {
                                 def raw = sh(returnStdout: true, script: """#!/bin/bash
 ENVIRONMENT=${env.ENVIRONMENT} RELEASE_NUMBER=${env.RELEASE_NUMBER} scripts/consul-get-release-details.sh
 """).trim()
-                                if (raw) { details = readJSON(text: raw) }
+                                // without returnPojo a JSON null is a truthy object that JsonOutput cannot serialize
+                                if (raw) { details = readJSON(text: raw, returnPojo: true) }
                             } catch (lookupErr) {
                                 echo "WARNING: could not read release details from consul: ${lookupErr.message}"
                             }
