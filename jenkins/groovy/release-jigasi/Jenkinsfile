@@ -1,3 +1,18 @@
+// splits incoming clouds into a list
+// alternately loads the jigasi clouds for environment into a list
+def split_clouds(shard_environment,cloud_names) {
+    def clouds
+    if (cloud_names) {
+        clouds = cloud_names.split(' ')
+    } else {
+        clouds = sh(
+            returnStdout: true,
+            script: 'scripts/release_clouds_jigasi.sh '+shard_environment
+        ).trim().split(' ');
+    }
+    return clouds
+}
+
 // trigger build Jigasi image aws job with appropriate parameters
 def buildJigasiImageAws(build_id,jigasiVersion,force_build_ami) {
     def buildImage = build job: 'build-image-jigasi-aws',parameters: [
@@ -184,7 +199,7 @@ pipeline {				//indicate the job is written in Declarative Pipeline
                 script {
                   dir('infra-provisioning') {
                     echo "Provision jigasi in provider ${env.CLOUD_PROVIDER}, environment ${env.ENVIRONMENT}, clouds ${env.CLOUDS}  ";
-                    def cloud_list = utils.SplitClouds(env.ENVIRONMENT,env.CLOUDS);
+                    def cloud_list = split_clouds(env.ENVIRONMENT,env.CLOUDS);
                     echo "cloud list ${cloud_list}";
                     def branches = [:]
                     for (def i = 0; i < cloud_list.size(); i++) {
