@@ -36,82 +36,84 @@ variable "ip_map" {
   type = map(string)
 }
 # this takes the list of regions with respect to the specific geo
+# a region that is not in region_list is skipped, so a list can name regions that an environment
+# does not have: ap-seoul-1 follows ap-tokyo-1 and sa-vinhedo-1 follows sa-saopaulo-1
 variable "geocode_region_order" {
   type = map(list(string))
   default = { 
     #UK
-    "2635167" = ["uk-london-1","eu-frankfurt-1","us-ashburn-1","ap-mumbai-1","us-phoenix-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1"] 
+    "2635167" = ["uk-london-1","eu-frankfurt-1","us-ashburn-1","ap-mumbai-1","us-phoenix-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1"] 
 
     # US WEST STATES
     #US Arizona
-    "5551752" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5551752" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US California
-    "5332921" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5332921" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Colorado
-    "5417618" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5417618" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Idaho
-    "5596512" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5596512" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Kansas
-    "4273857" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "4273857" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Montana
-    "5667009" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5667009" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Nevada
-    "5509151" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5509151" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US North Dakota
-    "5690763" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5690763" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US New Mexico
-    "5481136" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5481136" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Oklahoma
-    "4544379" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "4544379" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Oregon
-    "5744337" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5744337" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US South Dakota
-    "5769223" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5769223" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Texas
-    "4736286" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "4736286" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Utah
-    "5549030" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5549030" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Washington
-    "5815135" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5815135" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     #US Wyoming
-    "5843591" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5843591" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
 
     #US overall (goes to east)
-    "6252001" = ["us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","sa-saopaulo-1","ap-mumbai-1","ap-tokyo-1","ap-sydney-1"] 
+    "6252001" = ["us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","sa-saopaulo-1","sa-vinhedo-1","ap-mumbai-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1"] 
 
     # CANADA WESTERN PROVINCES (goes to us west)
     # CA Alberta
-    "5883102"  = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5883102"  = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     # CA British Columbia	
-    "5909050" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "5909050" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     # CA Northwest Territories
-    "6091069" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "6091069" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     # CA Saskatchewan
-    "6141242" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "6141242" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
     # CA Yukon
-    "6185811" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
+    "6185811" = ["us-phoenix-1","us-ashburn-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1","ap-mumbai-1"] 
 
     #Canada overall (goes to us east)
-    "6251999" = ["us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","sa-saopaulo-1","ap-mumbai-1","ap-tokyo-1","ap-sydney-1"] 
+    "6251999" = ["us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","sa-saopaulo-1","sa-vinhedo-1","ap-mumbai-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1"] 
 
     #India
-    "1269750" = ["ap-mumbai-1","ap-tokyo-1","eu-frankfurt-1","us-ashburn-1","uk-london-1","ap-sydney-1","us-phoenix-1","sa-saopaulo-1"]
+    "1269750" = ["ap-mumbai-1","ap-tokyo-1","ap-seoul-1","eu-frankfurt-1","us-ashburn-1","uk-london-1","ap-sydney-1","us-phoenix-1","sa-saopaulo-1","sa-vinhedo-1"]
     #Mexico (goes to us east)
-    "3996063" = ["us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","sa-saopaulo-1","ap-mumbai-1","ap-tokyo-1","ap-sydney-1"] 
+    "3996063" = ["us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","sa-saopaulo-1","sa-vinhedo-1","ap-mumbai-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1"] 
     #Africa (copy of europe)
-    "6255146" = ["eu-frankfurt-1","uk-london-1","us-ashburn-1","ap-mumbai-1","us-phoenix-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1"]
+    "6255146" = ["eu-frankfurt-1","uk-london-1","us-ashburn-1","ap-mumbai-1","us-phoenix-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1"]
     #Antarctica
-    "6255152" = ["sa-saopaulo-1","ap-sydney-1","ap-mumbai-1","us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","ap-tokyo-1"]
+    "6255152" = ["sa-saopaulo-1","sa-vinhedo-1","ap-sydney-1","ap-mumbai-1","us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","ap-tokyo-1","ap-seoul-1"]
     #Asia
-    "6255147" = ["ap-tokyo-1","ap-mumbai-1","eu-frankfurt-1","us-phoenix-1","ap-sydney-1","uk-london-1","sa-saopaulo-1","us-ashburn-1"]
+    "6255147" = ["ap-tokyo-1","ap-seoul-1","ap-mumbai-1","eu-frankfurt-1","us-phoenix-1","ap-sydney-1","uk-london-1","sa-saopaulo-1","sa-vinhedo-1","us-ashburn-1"]
     #Europe
-    "6255148" = ["eu-frankfurt-1","uk-london-1","us-ashburn-1","ap-mumbai-1","us-phoenix-1","ap-tokyo-1","ap-sydney-1","sa-saopaulo-1"] 
+    "6255148" = ["eu-frankfurt-1","uk-london-1","us-ashburn-1","ap-mumbai-1","us-phoenix-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1","sa-saopaulo-1","sa-vinhedo-1"] 
     #North America
-    "6255149" = ["us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","sa-saopaulo-1","ap-mumbai-1","ap-tokyo-1","ap-sydney-1"] 
+    "6255149" = ["us-ashburn-1","us-phoenix-1","uk-london-1","eu-frankfurt-1","sa-saopaulo-1","sa-vinhedo-1","ap-mumbai-1","ap-tokyo-1","ap-seoul-1","ap-sydney-1"] 
     #Oceana
-    "6255151" = ["ap-sydney-1","ap-tokyo-1","us-phoenix-1","ap-mumbai-1","us-ashburn-1","sa-saopaulo-1","uk-london-1","eu-frankfurt-1"] 
+    "6255151" = ["ap-sydney-1","ap-tokyo-1","ap-seoul-1","us-phoenix-1","ap-mumbai-1","us-ashburn-1","sa-saopaulo-1","sa-vinhedo-1","uk-london-1","eu-frankfurt-1"] 
     #South America
-    "6255150" = ["sa-saopaulo-1","us-ashburn-1","us-phoenix-1","ap-sydney-1","ap-mumbai-1","uk-london-1","eu-frankfurt-1","ap-tokyo-1"]
+    "6255150" = ["sa-saopaulo-1","sa-vinhedo-1","us-ashburn-1","us-phoenix-1","ap-sydney-1","ap-mumbai-1","uk-london-1","eu-frankfurt-1","ap-tokyo-1","ap-seoul-1"]
   }
 }
 
