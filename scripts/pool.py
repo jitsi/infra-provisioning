@@ -286,11 +286,10 @@ def check_capacity(ctx: click.Context) -> bool:
     OCI can place that many plus CAPACITY_HEADROOM more: capacity is shared
     with every other tenant, so what a report shows can be gone by the time
     the pool launches. Prints one line per pool and returns False if any pool
-    is short. Changes nothing.
+    is short or could not be checked. Changes nothing.
 
-    Only a report that shows a shortage fails a pool. A report that cannot be
-    read (the caller may not create capacity reports), or one that gives no
-    count, is printed and passes.
+    Some tenancies report a fault domain as available without a count. A pool
+    with such a fault domain passes: the report shows room and not how much.
     '''
     headroom = int(ctx.obj.get('CAPACITY_HEADROOM', 2))
     all_ok = True
@@ -302,7 +301,8 @@ def check_capacity(ctx: click.Context) -> bool:
                 shape, ocpus, memory_in_gbs = pool_launch_shape(ctx, region, instance_pool)
                 available, detail = pool_capacity(ctx, region, instance_pool, shape, ocpus, memory_in_gbs)
             except oci.exceptions.ServiceError as err:
-                click.echo(f"## capacity: {region} {instance_pool.display_name}: not checked, {err.status} {err.code}: {err.message}")
+                click.echo(f"## capacity: {region} {instance_pool.display_name}: could not check, {err.status} {err.code}: {err.message}")
+                all_ok = False
                 continue
             size = '' if ocpus is None and memory_in_gbs is None else ' %gx%gGB' % (ocpus or 0, memory_in_gbs or 0)
             if available is None:
@@ -470,8 +470,8 @@ def inventory_cmd(ctx: click.Context):
 def check_capacity_cmd(ctx: click.Context, headroom: int):
     '''
     check that OCI has the host capacity to double the instance pools of a
-    specified role; changes nothing, exits 1 if any pool is short or is not
-    RUNNING at its full size, or if no pool is selected
+    specified role; changes nothing, exits 1 if any pool is short, cannot be
+    checked, or is not RUNNING at its full size, or if no pool is selected
     '''
     ctx.obj['CAPACITY_HEADROOM'] = headroom
     if not ctx.obj['FILTER']['ROLE'] and not ctx.obj['FILTER']['POOL']:
@@ -494,11 +494,9 @@ def double_cmd(ctx: click.Context, wait: bool, wait_timeout: float, skip_capacit
     double the size of existing instance pools of a specified role
 
     Checks first that every selected pool is RUNNING at its full size and
-    that OCI does not report a shortage of host capacity for any pool, and
-    resizes none of them if any check fails: pools doubled in some regions
-    and skipped, or stuck waiting for capacity, in others is the state this
-    is here to prevent. A capacity report that cannot be read does not stop
-    the resize.
+    that OCI has the host capacity for every pool, and resizes none of them
+    if any check fails: pools doubled in some regions and skipped, or stuck
+    waiting for capacity, in others is the state this is here to prevent.
     '''
     ctx.obj['WAIT'] = wait
     ctx.obj['WAIT_TIMEOUT'] = wait_timeout
@@ -515,8 +513,8 @@ def double_cmd(ctx: click.Context, wait: bool, wait_timeout: float, skip_capacit
     if skip_capacity_check:
         click.echo("## SKIP_CAPACITY_CHECK is set, doubling without checking host capacity")
     elif not check_capacity(ctx):
-        click.echo("## ERROR: OCI does not have the host capacity to double every pool, so no pool was resized")
-        click.echo("## wait for capacity, or set SKIP_CAPACITY_CHECK=true to double anyway")
+        click.echo("## ERROR: a pool is short of host capacity or could not be checked, so no pool was resized")
+        click.echo("## wait for capacity or fix the check, or set SKIP_CAPACITY_CHECK=true to double anyway")
         sys.exit(1)
     if not double_instance_pools(ctx):
         sys.exit(1)
