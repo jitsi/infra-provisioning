@@ -28,6 +28,8 @@ fi
 
 echo "deleting shards: $SHARDS"
 
+FAILED_SHARDS=""
+
 for x in $SHARDS; do
   AWS_SHARD_DELETE_SUCCESS=0
   SHARD_DELETE_SUCCESS=0
@@ -53,7 +55,7 @@ for x in $SHARDS; do
     if [ "$SHARD_DELETE_SUCCESS" -eq 0 ]; then
       # for oracle, try to delete both the group and the static instance pool
       echo "Deleting custom JVB group, if any, and its associated instance configuration, if not used by another pool..."
-      SHARD_CORE_CLOUD_PROVIDER=$SHARD_CORE_CLOUD_PROVIDER SHARD=$x $LOCAL_PATH/delete-shard-custom-jvbs-oracle.sh
+      SHARD_CORE_CLOUD_PROVIDER=$SHARD_CORE_CLOUD_PROVIDER SHARD=$x $LOCAL_PATH/delete-shard-custom-jvbs-oracle.sh || SHARD_DELETE_SUCCESS=1
 
       # echo "Deleting JVB instance pool, if any..."
       # SHARD_CORE_CLOUD_PROVIDER=$SHARD_CORE_CLOUD_PROVIDER SHARD=$x $LOCAL_PATH/../terraform/destroy-jvb-stack/destroy-jvb-stack-oracle.sh >>../../../test-results/shard_delete_jvb_oracle_output.txt
@@ -61,6 +63,14 @@ for x in $SHARDS; do
       echo "Skipped deleting JVB instance pool for shard $x" >> $LOCAL_PATH/../../test-results/shard_delete_jvb_oracle_output.txt
     fi
   fi
+
+  # delete-nomad-shard.sh exits 1 even when it deletes the shard: it stops the job twice
+  if [ "$SHARD_DELETE_SUCCESS" -ne 0 ] && [ "$SHARD_CORE_CLOUD_PROVIDER" != "nomad" ]; then
+    FAILED_SHARDS="$FAILED_SHARDS $x"
+  fi
 done
 
-exit $?
+if [ -n "$FAILED_SHARDS" ]; then
+  echo "Failed to delete shards:$FAILED_SHARDS"
+  exit 1
+fi

@@ -79,6 +79,12 @@ terraform $TF_GLOBALS_CHDIR init \
   -backend-config="endpoint=$S3_ENDPOINT" \
   -force-copy $TF_POST_PARAMS
 
+# after a failed init, destroy can run on the state of the previous shard and succeed
+if [ $? -ne 0 ]; then
+  echo "Terraform init failed for shard $SHARD.  Exiting..."
+  exit 1
+fi
+
 terraform $TF_GLOBALS_CHDIR destroy \
   -var="oracle_region=$ORACLE_REGION" \
   -var="tenancy_ocid=$TENANCY_OCID" \
