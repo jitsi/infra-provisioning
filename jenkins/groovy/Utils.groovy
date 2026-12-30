@@ -585,6 +585,27 @@ fi
     }        
 }
 
+// get the shape of the sip jibri image via the SIP_JIBRI_SHAPE and DEFAULT_SIP_JIBRI_SHAPE
+// variables, in the order that scripts/create-or-rotate-jibri-oracle.sh reads them
+def SipJibriShapeFromEnvironment(environment) {
+    dir('infra-provisioning') {
+        def shape = sh(
+        returnStdout: true,
+        script: """#!/bin/bash
+. ./clouds/oracle.sh
+. ./sites/${environment}/stack-env.sh
+if [ -n "\$SIP_JIBRI_SHAPE" ]; then
+    echo \$SIP_JIBRI_SHAPE
+elif [ -n "\$DEFAULT_SIP_JIBRI_SHAPE" ]; then
+    echo \$DEFAULT_SIP_JIBRI_SHAPE
+else
+    echo \$SHAPE_A_1
+fi
+""").trim();
+        return shape
+    }
+}
+
 def ImageArchFromShape(shape) {
     dir('infra-provisioning') {
         def arch = sh(
