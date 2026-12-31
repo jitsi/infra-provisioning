@@ -37,8 +37,8 @@ for CLOUD_NAME in $RELEASE_CLOUDS; do
 done
 
 
-#Consider eu-amsterdam-1 the home region to save the terraform state for policies
-ORACLE_REGION=eu-amsterdam-1
+# the terraform state for policies is in the home region of the tenancy
+ORACLE_REGION="${ORACLE_HOME_REGION:-eu-amsterdam-1}"
 ORACLE_CLOUD_NAME="$ORACLE_REGION-$ENVIRONMENT-oracle"
 [ -e "$LOCAL_PATH/../../clouds/${ORACLE_CLOUD_NAME}.sh" ] && . $LOCAL_PATH/../../clouds/"${ORACLE_CLOUD_NAME}".sh
 
