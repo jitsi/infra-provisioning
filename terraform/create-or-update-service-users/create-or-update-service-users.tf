@@ -1,6 +1,10 @@
 variable "tenancy_ocid" {}
 variable "oracle_region" {}
 variable "service_user_type" {}
+variable "service_user_email" {
+  default     = ""
+  description = "A tenancy with identity domains refuses a user without an email address"
+}
 
 provider "oci" {
   region = var.oracle_region
@@ -33,6 +37,7 @@ resource "oci_identity_user" "video-editor-user" {
   compartment_id = var.tenancy_ocid
   description = "User for video-editor k8s service"
   name = "${var.service_user_type}-video-editor"
+  email = var.service_user_email != "" ? var.service_user_email : null
 }
 
 resource "oci_identity_user_group_membership" "video-editor-user-group-membership" {
@@ -50,6 +55,7 @@ resource "oci_identity_user" "content-sharing-history-user" {
   compartment_id = var.tenancy_ocid
   description = "User for content-sharing-history k8s service"
   name = "${var.service_user_type}-content-sharing-history"
+  email = var.service_user_email != "" ? var.service_user_email : null
 }
 
 resource "oci_identity_user_group_membership" "content-sharing-history-group-membership" {

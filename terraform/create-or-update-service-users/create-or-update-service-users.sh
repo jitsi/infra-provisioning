@@ -7,8 +7,8 @@ LOCAL_PATH=$(dirname "${BASH_SOURCE[0]}")
 #pull in cloud-specific variables, e.g. tenancy
 . $LOCAL_PATH/../../clouds/oracle.sh
 
-#Consider eu-frankfurt-1 the home region to save the terraform state
-ORACLE_REGION=eu-frankfurt-1
+# IAM changes are only accepted in the home region of the tenancy
+ORACLE_REGION="${ORACLE_HOME_REGION:-eu-frankfurt-1}"
 ENVIRONMENT=all
 
 [ -z $SERVICE_USER_TYPE ] && SERVICE_USER_TYPE="pilot"
@@ -48,4 +48,5 @@ terraform $TF_GLOBALS_CHDIR $ACTION \
   -var="tenancy_ocid=$TENANCY_OCID" \
   -var="oracle_region=$ORACLE_REGION" \
   -var="service_user_type=$SERVICE_USER_TYPE" \
+  -var="service_user_email=$SERVICE_USER_EMAIL" \
   $ACTION_POST_PARAMS $TF_POST_PARAMS
